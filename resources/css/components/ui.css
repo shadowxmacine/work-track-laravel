@@ -1,0 +1,167 @@
+@layer components {
+    .card {
+        @apply bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden;
+    }
+
+    .card-header {
+        @apply px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3;
+    }
+
+    .card-title {
+        @apply text-base font-semibold text-slate-900;
+    }
+
+    .card-body {
+        @apply p-6;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+
+    .btn-sm {
+        @apply px-3 py-1.5 text-xs rounded-lg;
+    }
+
+    .btn-lg {
+        @apply px-6 py-3.5 text-base rounded-xl;
+    }
+
+    .btn-primary {
+        @apply bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-indigo-500 shadow-xs;
+    }
+
+    .btn-success {
+        @apply bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500 shadow-xs;
+    }
+
+    .btn-danger {
+        @apply bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500 shadow-xs;
+    }
+
+    .btn-warning {
+        @apply bg-amber-500 text-white hover:bg-amber-600 focus-visible:ring-amber-400 shadow-xs;
+    }
+
+    .btn-secondary {
+        @apply bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-slate-400;
+    }
+
+    .btn-ghost {
+        @apply bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-300;
+    }
+
+    .badge {
+        @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset;
+    }
+
+    .badge-success {
+        @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20;
+    }
+
+    .badge-warning {
+        @apply bg-amber-50 text-amber-700 ring-amber-600/20;
+    }
+
+    .badge-danger {
+        @apply bg-rose-50 text-rose-700 ring-rose-600/20;
+    }
+
+    .badge-info {
+        @apply bg-sky-50 text-sky-700 ring-sky-600/20;
+    }
+
+    .badge-purple {
+        @apply bg-indigo-50 text-indigo-700 ring-indigo-600/20;
+    }
+
+    .badge-neutral {
+        @apply bg-slate-100 text-slate-700 ring-slate-500/20;
+    }
+
+    .form-group {
+        @apply space-y-1.5;
+    }
+
+    .form-label {
+        @apply block text-sm font-medium text-slate-700;
+    }
+
+    .form-control {
+        @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
+        focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
+    }
+
+    .form-control-error {
+        @apply border-rose-400 focus:border-rose-500 focus:ring-rose-500/20;
+    }
+
+    .form-error {
+        @apply text-xs font-medium text-rose-600;
+    }
+
+    .table-container {
+        @apply overflow-x-auto rounded-xl border border-slate-200;
+    }
+
+    .data-table {
+        @apply min-w-full divide-y divide-slate-200 text-sm;
+    }
+
+    .data-table thead {
+        @apply bg-slate-50/90;
+    }
+
+    .data-table th {
+        @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap;
+    }
+
+    .data-table td {
+        @apply px-4 py-3.5 text-slate-700 align-middle;
+    }
+
+    .data-table tbody tr {
+        @apply divide-x-0 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70;
+    }
+
+    .modal-overlay {
+        @apply fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4;
+    }
+
+    .modal-overlay.is-open {
+        @apply flex;
+    }
+
+    .modal-panel {
+        @apply w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden;
+    }
+
+    .alert-banner {
+        @apply flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium;
+    }
+
+    .alert-success {
+        @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+    }
+
+    .alert-danger {
+        @apply border-rose-200 bg-rose-50 text-rose-800;
+    }
+
+    .avatar-circle {
+        @apply rounded-full object-cover bg-indigo-500/15 text-indigo-600 flex items-center justify-center font-semibold shrink-0 border border-slate-200/80;
+    }
+
+    .avatar-sm {
+        @apply h-9 w-9 text-xs;
+    }
+
+    .avatar-md {
+        @apply h-10 w-10 text-sm;
+    }
+
+    .form-file {
+        @apply block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer;
+    }
+}

@@ -1,0 +1,113 @@
+<x-layouts.app title="Dashboard Manajer">
+    <x-ui.page-header
+        title="Dashboard Project Manajer"
+        subtitle="Pantau absensi hari ini, berikan tugas, atur lembur, dan verifikasi pengajuan cuti."
+    >
+        <x-slot:actions>
+            <a href="{{ route('admin.tasks.index') }}" class="btn btn-primary">
+                <x-ui.icon name="plus" class="w-4 h-4" />
+                Beri Tugas Karyawan
+            </a>
+            <a href="{{ route('admin.leaves.index') }}" class="btn btn-secondary">
+                Verifikasi Cuti ({{ $summary['pending_admin_leaves'] }})
+            </a>
+        </x-slot:actions>
+    </x-ui.page-header>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <x-ui.stat-card label="Total Karyawan" :value="$summary['total_employees']" icon="users" tone="indigo" />
+        <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" />
+        <x-ui.stat-card label="Absen Perlu Aksi" :value="$summary['today_pending']" icon="warning" tone="amber" />
+        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" />
+        <x-ui.stat-card label="Cuti Perlu Cek" :value="$summary['pending_admin_leaves']" icon="calendar" tone="rose" />
+    </div>
+
+    <x-ui.card :title="'Absensi Karyawan Hari Ini (' . now()->locale('id')->translatedFormat('d F Y') . ')'">
+        <x-slot:actions>
+            <a href="{{ route('admin.recaps.index') }}" class="btn btn-secondary btn-sm">Semua Rekap</a>
+        </x-slot:actions>
+
+        @if ($todayAttendances->isEmpty())
+            <x-ui.empty-state title="Belum ada yang absen hari ini" description="Catatan absensi karyawan pada hari ini akan tampil di sini untuk Anda setujui atau tolak." />
+        @else
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Karyawan</th>
+                            <th>Jam Masuk</th>
+                            <th>Jam Keluar</th>
+                            <th>Durasi</th>
+                            <th>Keterangan</th>
+                            <th>Status</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($todayAttendances as $item)
+                            <tr>
+                                <td>
+                                    <div class="flex items-center gap-2.5">
+                                        <x-ui.avatar :user="$item->user" />
+                                        <div>
+                                            <p class="font-medium text-slate-900">{{ $item->user->name }}</p>
+                                            <p class="text-xs text-slate-500">{{ $item->user->display_job }}</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ $item->clock_in_short }}</td>
+                                <td>{{ $item->clock_out_short ?? 'Belum Absen' }}</td>
+                                <td>{{ $item->duration_label }}</td>
+                                <td class="max-w-xs">{{ $item->note ?: '-' }}</td>
+                                <td>
+                                    <x-ui.badge :tone="$item->clock_in_status->badgeTone()">
+                                        {{ $item->clock_in_status->value }}
+                                    </x-ui.badge>
+                                </td>
+                                <td class="text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <form method="POST" action="{{ route('admin.recaps.verify', $item) }}">
+                                            @csrf @method('PATCH')
+                                            <input type="hidden" name="status" value="Disetujui">
+                                            <button type="submit" class="btn btn-success btn-sm">
+                                                <x-ui.icon name="check" class="w-4 h-4" />
+                                                Setujui
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ route('admin.recaps.verify', $item) }}">
+                                            @csrf @method('PATCH')
+                                            <input type="hidden" name="status" value="Ditolak">
+                                            <button type="submit" class="btn btn-danger btn-sm">
+                                                <x-ui.icon name="x" class="w-4 h-4" />
+                                                Tolak
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-ui.card>
+
+    @if ($pendingLeaves->isNotEmpty())
+        <x-ui.card title="Pengajuan Cuti Menunggu Verifikasi Admin">
+            <x-slot:actions>
+                <a href="{{ route('admin.leaves.index') }}" class="btn btn-primary btn-sm">Proses Semua</a>
+            </x-slot:actions>
+            <div class="space-y-3">
+                @foreach ($pendingLeaves as $leave)
+                    <div class="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="font-semibold text-slate-900">{{ $leave->user->name }} &bull; {{ $leave->leave_type->value }}</p>
+                            <p class="text-xs text-slate-500">{{ $leave->date_range }} ({{ $leave->days_count }} hari) &mdash; {{ $leave->reason }}</p>
+                        </div>
+                        <a href="{{ route('admin.leaves.index') }}" class="btn btn-secondary btn-sm">Cek Validitas</a>
+                    </div>
+                @endforeach
+            </div>
+        </x-ui.card>
+    @endif
+</x-layouts.app>
