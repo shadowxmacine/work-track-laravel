@@ -15,6 +15,9 @@ class LeaveService
     {
         $start = Carbon::parse($data['start_date']);
         $end = Carbon::parse($data['end_date']);
+        $initialStatus = $employee->role->level() >= 5
+            ? LeaveStatus::PendingBoss
+            : LeaveStatus::PendingAdmin;
 
         return $employee->leaves()->create([
             'leave_type' => $data['leave_type'],
@@ -23,7 +26,7 @@ class LeaveService
             'days_count' => $start->diffInDays($end) + 1,
             'reason' => $data['reason'],
             'attachment' => $attachment?->store('leaves', 'public'),
-            'status' => LeaveStatus::PendingAdmin,
+            'status' => $initialStatus,
         ]);
     }
 
@@ -49,7 +52,7 @@ class LeaveService
     {
         if ($leave->status !== LeaveStatus::PendingBoss) {
             throw ValidationException::withMessages([
-                'leave' => 'Pengajuan cuti harus divalidasi Admin terlebih dahulu sebelum diputuskan Boss.',
+                'leave' => 'Pengajuan cuti harus divalidasi Manajer terlebih dahulu sebelum diputuskan Direksi / Owner.',
             ]);
         }
 

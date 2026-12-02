@@ -10,7 +10,7 @@ class StoreLeaveRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isEmployee() ?? false;
+        return $this->user() && $this->user()->role->level() <= 5;
     }
 
     public function rules(): array

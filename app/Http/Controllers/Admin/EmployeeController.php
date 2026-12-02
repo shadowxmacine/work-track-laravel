@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Employee\StoreEmployeeRequest;
 use App\Http\Requests\Employee\UpdateEmployeeRequest;
+use App\Models\Division;
+use App\Models\JobPosition;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,10 +18,17 @@ class EmployeeController extends Controller
 {
     public function index(Request $request): View
     {
+        $viewer = $request->user();
         $search = $request->string('q')->toString() ?: null;
+        $roleFilter = $request->string('role')->toString() ?: null;
+        $divisionId = $request->integer('division_id') ?: null;
+        $positionId = $request->integer('job_position_id') ?: null;
 
-        $employees = User::query()
-            ->when(! $request->user()->isSuperAdmin(), fn ($q) => $q->employees())
+        $employees = User::managedBy($viewer)
+            ->with(['division', 'jobPosition'])
+            ->when($viewer->isBoss() && $roleFilter, fn ($q) => $q->where('role', $roleFilter))
+            ->when($viewer->isBoss() && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
+            ->when($viewer->isBoss() && $positionId, fn ($q) => $q->where('job_position_id', $positionId))
             ->search($search)
             ->orderBy('role')
             ->orderBy('name')
@@ -26,45 +36,36 @@ class EmployeeController extends Controller
 
         return view('admin.employees.index', [
             'employees' => $employees,
+            'divisions' => Division::orderBy('name')->get(),
+            'jobPositions' => JobPosition::with('division')->orderBy('name')->get(),
+            'manageableRoles' => $viewer->isBoss() ? UserRole::optionsManageableBy($viewer->role) : [],
             'search' => $search,
+            'selectedRole' => $roleFilter,
+            'selectedDivisionId' => $divisionId,
+            'selectedPositionId' => $positionId,
         ]);
     }
 
     public function store(StoreEmployeeRequest $request): RedirectResponse
     {
-        $data = $request->validated();
+        User::create($this->preparePayload($request->validated(), $request));
 
-        if ($request->hasFile('avatar')) {
-            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
-        }
-
-        User::create($data);
-
-        return back()->with('success', 'Akun beserta jabatan dan foto berhasil ditambahkan.');
+        return back()->with('success', 'Akun beserta bidang, jabatan, dan foto berhasil ditambahkan.');
     }
 
     public function update(UpdateEmployeeRequest $request, User $employee): RedirectResponse
     {
-        $data = collect($request->validated())
-            ->reject(fn ($value, $key) => $key === 'password' && blank($value))
-            ->except('avatar')
-            ->all();
+        abort_unless($request->user()->role->canManageRole($employee->role), 403);
 
-        if ($request->hasFile('avatar')) {
-            if ($employee->avatar) {
-                Storage::disk('public')->delete($employee->avatar);
-            }
-            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
-        }
+        $employee->update($this->preparePayload($request->validated(), $request, $employee));
 
-        $employee->update($data);
-
-        return back()->with('success', 'Data akun, jabatan, dan foto berhasil diperbarui.');
+        return back()->with('success', 'Data akun, bidang, jabatan, dan foto berhasil diperbarui.');
     }
 
     public function destroy(Request $request, User $employee): RedirectResponse
     {
         abort_if($request->user()->id === $employee->id, 422, 'Tidak dapat menghapus akun sendiri.');
+        abort_unless($request->user()->role->canManageRole($employee->role), 403);
 
         if ($employee->avatar) {
             Storage::disk('public')->delete($employee->avatar);
@@ -73,5 +74,27 @@ class EmployeeController extends Controller
         $employee->delete();
 
         return back()->with('success', 'Akun berhasil dihapus.');
+    }
+
+    private function preparePayload(array $validated, Request $request, ?User $existing = null): array
+    {
+        $data = collect($validated)
+            ->reject(fn ($value, $key) => $key === 'password' && blank($value))
+            ->except('avatar')
+            ->all();
+
+        $position = JobPosition::findOrFail($data['job_position_id']);
+        $data['division_id'] = $position->division_id;
+        $data['job_position_id'] = $position->id;
+        $data['job_title'] = $position->name;
+
+        if ($request->hasFile('avatar')) {
+            if ($existing?->avatar) {
+                Storage::disk('public')->delete($existing->avatar);
+            }
+            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
+        }
+
+        return $data;
     }
 }

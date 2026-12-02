@@ -11,6 +11,25 @@ return new class extends Migration
      */
     public function up(): void
     {
+        Schema::create('divisions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 100)->unique();
+            $table->string('slug', 100)->unique();
+            $table->string('description', 255)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('job_positions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('division_id')->constrained()->cascadeOnDelete();
+            $table->string('role', 20)->index();
+            $table->string('career_level', 20)->default('level_2');
+            $table->string('name', 100);
+            $table->timestamps();
+
+            $table->unique(['division_id', 'role', 'name']);
+        });
+
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
@@ -19,6 +38,8 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('role', 20)->default('karyawan')->index();
+            $table->foreignId('division_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('job_position_id')->nullable()->constrained()->nullOnDelete();
             $table->string('job_title', 100)->nullable();
             $table->string('avatar', 255)->nullable();
             $table->rememberToken();
@@ -47,6 +68,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('users');
+        Schema::dropIfExists('job_positions');
+        Schema::dropIfExists('divisions');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }

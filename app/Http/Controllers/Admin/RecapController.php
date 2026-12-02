@@ -6,6 +6,7 @@ use App\Enums\AttendanceStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Attendance\VerifyAttendanceRequest;
 use App\Models\Attendance;
+use App\Models\Division;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\RecapService;
@@ -22,22 +23,30 @@ class RecapController extends Controller
 
     public function index(Request $request): View
     {
+        $viewer = $request->user();
         $search = $request->string('q')->toString() ?: null;
+        $divisionId = $request->integer('division_id') ?: null;
 
-        $employees = User::employees()
+        $employees = User::subordinatesOf($viewer)
+            ->with(['division', 'jobPosition'])
             ->withCount(['attendances', 'overtimes', 'activities', 'tasks'])
+            ->when(($viewer->isBoss() || $viewer->isGeneralManager()) && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
             ->search($search)
+            ->orderBy('role')
             ->orderBy('name')
             ->get();
 
         return view('admin.recaps.index', [
             'employees' => $employees,
+            'divisions' => ($viewer->isBoss() || $viewer->isGeneralManager()) ? Division::orderBy('name')->get() : collect(),
+            'selectedDivisionId' => $divisionId,
             'search' => $search,
         ]);
     }
 
     public function attendance(Request $request, User $employee): View
     {
+        $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
         $records = $employee->attendances()->forMonth($month, 'work_date')->latest('work_date')->get();
 
@@ -46,12 +55,13 @@ class RecapController extends Controller
             'groupedAttendances' => $this->recaps->groupByMonth($records, 'work_date'),
             'selectedMonth' => $month,
             'isAdminView' => true,
-            'canVerify' => $request->user()->isManager(),
+            'canVerify' => $request->user()->isManager() && $employee->id !== $request->user()->id,
         ]);
     }
 
     public function overtime(Request $request, User $employee): View
     {
+        $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
         $records = $employee->overtimes()->with('assigner')->forMonth($month, 'overtime_date')->latest('overtime_date')->get();
 
@@ -65,6 +75,7 @@ class RecapController extends Controller
 
     public function activity(Request $request, User $employee): View
     {
+        $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
         $records = $employee->activities()->with('task')->forMonth($month, 'logged_date')->latest('logged_date')->get();
 
@@ -78,6 +89,7 @@ class RecapController extends Controller
 
     public function verifyAttendance(VerifyAttendanceRequest $request, Attendance $attendance): RedirectResponse
     {
+        $this->authorizeEmployee($attendance->user);
         $this->attendance->verify($attendance, AttendanceStatus::from($request->validated('status')));
 
         return back()->with('success', 'Status verifikasi absensi diperbarui.');

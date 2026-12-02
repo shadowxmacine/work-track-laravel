@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\RecapController;
 use App\Http\Controllers\Admin\TaskController as AdminTaskController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Boss\DivisionPositionController;
 use App\Http\Controllers\Boss\LeaveApprovalController;
 use App\Http\Controllers\Boss\TaskMonitorController;
 use App\Http\Controllers\DashboardController;
@@ -27,32 +28,37 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
+    // Absensi Harian & Rekap Pribadi tersedia untuk seluruh 7 role PDF (Level 1 s.d. Level 7)
+    Route::get('/absen', [AttendanceController::class, 'index'])->name('attendance.index');
+    Route::post('/absen/masuk', [AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
+    Route::post('/absen/keluar', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
+    Route::get('/presensi', [AttendanceController::class, 'history'])->name('attendance.history');
+    Route::patch('/presensi/{attendance}/keterangan', [AttendanceController::class, 'updateNote'])->name('attendance.update-note');
+
     Route::prefix('exports/{employee}')->name('exports.')->group(function (): void {
         Route::get('/attendance', [ExportController::class, 'attendance'])->name('attendance');
         Route::get('/overtime', [ExportController::class, 'overtime'])->name('overtime');
         Route::get('/activity', [ExportController::class, 'activity'])->name('activity');
     });
 
-    Route::middleware('role:karyawan')->group(function (): void {
-        Route::get('/absen', [AttendanceController::class, 'index'])->name('attendance.index');
-        Route::post('/absen/masuk', [AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
-        Route::post('/absen/keluar', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
-        Route::get('/presensi', [AttendanceController::class, 'history'])->name('attendance.history');
-        Route::patch('/presensi/{attendance}/keterangan', [AttendanceController::class, 'updateNote'])->name('attendance.update-note');
-
+    // Level 1-2 (Magang & Karyawan): Eksekutor tugas harian & aktivitas
+    Route::middleware('role:magang,karyawan')->group(function (): void {
         Route::get('/tugas', [TaskController::class, 'index'])->name('tasks.index');
+        Route::patch('/tugas/{task}/selesai', [TaskController::class, 'complete'])->name('tasks.complete');
 
-        Route::get('/aktivitas', [ActivityController::class, 'create'])->name('activity.create');
         Route::post('/aktivitas', [ActivityController::class, 'store'])->name('activity.store');
         Route::get('/aktivitas/rekap', [ActivityController::class, 'index'])->name('activity.index');
         Route::patch('/aktivitas/{activity}', [ActivityController::class, 'update'])->name('activity.update');
-        Route::patch('/aktivitas/{activity}/selesai', [ActivityController::class, 'complete'])->name('activity.complete');
+    });
 
+    // Level 1-5 (Magang s.d. GM): Pengajuan Cuti
+    Route::middleware('role:magang,karyawan,supervisor,manajer,general_manager')->group(function (): void {
         Route::get('/cuti', [LeaveController::class, 'index'])->name('leaves.index');
         Route::post('/cuti', [LeaveController::class, 'store'])->name('leaves.store');
     });
 
-    Route::middleware('role:super-admin,admin')->group(function (): void {
+    // Level 3-7 (Supervisor s.d. Owner): Rekap & Daftar Tim dalam lingkup wewenang
+    Route::middleware('role:supervisor,manajer,general_manager,direksi,owner')->group(function (): void {
         Route::get('/karyawan', [EmployeeController::class, 'index'])->name('admin.employees.index');
         Route::get('/rekap', [RecapController::class, 'index'])->name('admin.recaps.index');
         Route::get('/rekap/{employee}/absensi', [RecapController::class, 'attendance'])->name('admin.recaps.attendance');
@@ -60,13 +66,17 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/rekap/{employee}/aktivitas', [RecapController::class, 'activity'])->name('admin.recaps.activity');
     });
 
-    Route::middleware('role:admin')->group(function (): void {
+    // Level 3-5 (Supervisor, Manajer, GM): Beri Tugas & Verifikasi Absensi Tim
+    Route::middleware('role:supervisor,manajer,general_manager')->group(function (): void {
         Route::patch('/rekap/absensi/{attendance}/verifikasi', [RecapController::class, 'verifyAttendance'])->name('admin.recaps.verify');
 
         Route::get('/admin/tugas', [AdminTaskController::class, 'index'])->name('admin.tasks.index');
         Route::post('/admin/tugas', [AdminTaskController::class, 'store'])->name('admin.tasks.store');
         Route::patch('/admin/tugas/{task}/toggle', [AdminTaskController::class, 'toggle'])->name('admin.tasks.toggle');
+    });
 
+    // Level 4-5 (Manajer & GM): Penugasan Lembur & Verifikasi Awal Cuti
+    Route::middleware('role:manajer,general_manager')->group(function (): void {
         Route::get('/admin/lembur', [AdminOvertimeController::class, 'index'])->name('admin.overtimes.index');
         Route::post('/admin/lembur', [AdminOvertimeController::class, 'store'])->name('admin.overtimes.store');
         Route::delete('/admin/lembur/{overtime}', [AdminOvertimeController::class, 'destroy'])->name('admin.overtimes.destroy');
@@ -75,10 +85,16 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('/admin/cuti/{leave}/verifikasi', [AdminLeaveController::class, 'verify'])->name('admin.leaves.verify');
     });
 
-    Route::middleware('role:super-admin')->group(function (): void {
+    // Level 6-7 (Direksi & Owner): Persetujuan Akhir Cuti, Monitoring Perusahaan, Struktur & Manajemen Akun
+    Route::middleware('role:direksi,owner')->group(function (): void {
         Route::post('/karyawan', [EmployeeController::class, 'store'])->name('admin.employees.store');
         Route::put('/karyawan/{employee}', [EmployeeController::class, 'update'])->name('admin.employees.update');
         Route::delete('/karyawan/{employee}', [EmployeeController::class, 'destroy'])->name('admin.employees.destroy');
+
+        Route::get('/boss/jabatan', [DivisionPositionController::class, 'index'])->name('boss.positions.index');
+        Route::post('/boss/divisi', [DivisionPositionController::class, 'storeDivision'])->name('boss.divisions.store');
+        Route::post('/boss/jabatan', [DivisionPositionController::class, 'storePosition'])->name('boss.positions.store');
+        Route::delete('/boss/jabatan/{position}', [DivisionPositionController::class, 'destroyPosition'])->name('boss.positions.destroy');
 
         Route::get('/boss/cuti', [LeaveApprovalController::class, 'index'])->name('boss.leaves.index');
         Route::patch('/boss/cuti/{leave}/keputusan', [LeaveApprovalController::class, 'decide'])->name('boss.leaves.decide');

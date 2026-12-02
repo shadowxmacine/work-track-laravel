@@ -10,7 +10,10 @@ class UpdateActivityRequest extends FormRequest
     {
         $activity = $this->route('activity');
 
-        return $activity && $this->user()?->id === $activity->user_id;
+        return $activity
+            && $this->user()?->id === $activity->user_id
+            && ! $activity->isCompleted()
+            && ! ($activity->task?->isCompleted() ?? false);
     }
 
     public function rules(): array

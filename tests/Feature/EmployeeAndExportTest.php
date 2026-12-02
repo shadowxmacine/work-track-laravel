@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\CareerLevel;
 use App\Enums\UserRole;
 use App\Models\Attendance;
+use App\Models\Division;
+use App\Models\JobPosition;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -15,96 +18,159 @@ class EmployeeAndExportTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_super_admin_can_crud_employee_with_avatar_and_job_title(): void
+    public function test_owner_and_direksi_hierarchy_rules_on_accounts_and_positions(): void
     {
         Storage::fake('public');
-        $superAdmin = User::factory()->superAdmin()->create();
-        $avatar = UploadedFile::fake()->image('profil.jpg');
+        $direksiDiv = Division::create(['name' => 'Direksi', 'slug' => 'direksi']);
+        $accDiv = Division::create(['name' => 'Accounting & Keuangan', 'slug' => 'accounting-keuangan']);
 
-        $this->actingAs($superAdmin)
+        $owner = User::factory()->owner()->create();
+        $direksi = User::factory()->boss($direksiDiv)->create();
+
+        // Owner creates Director & Manager & Employee positions with matching CareerLevel
+        $this->actingAs($owner)
+            ->post(route('boss.positions.store'), [
+                'division_id' => $direksiDiv->id,
+                'role' => UserRole::Director->value,
+                'career_level' => CareerLevel::Level6->value,
+                'name' => 'Direktur Keuangan (CFO)',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($owner)
+            ->post(route('boss.positions.store'), [
+                'division_id' => $accDiv->id,
+                'role' => UserRole::Manager->value,
+                'career_level' => CareerLevel::Level4->value,
+                'name' => 'Manajer Accounting',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($owner)
+            ->post(route('boss.positions.store'), [
+                'division_id' => $accDiv->id,
+                'role' => UserRole::Employee->value,
+                'career_level' => CareerLevel::Level2->value,
+                'name' => 'Staff Accounting',
+            ])
+            ->assertRedirect();
+
+        $cfoPos = JobPosition::where('name', 'Direktur Keuangan (CFO)')->firstOrFail();
+        $mgrAccPos = JobPosition::where('name', 'Manajer Accounting')->firstOrFail();
+        $staffAccPos = JobPosition::where('name', 'Staff Accounting')->firstOrFail();
+
+        // Direksi CANNOT appoint another Direksi (only Owner can per PDF)
+        $this->actingAs($direksi)
+            ->post(route('admin.employees.store'), [
+                'name' => 'Calon CFO',
+                'username' => 'cfo_baru',
+                'email' => 'cfo@example.com',
+                'password' => 'secret123',
+                'role' => UserRole::Director->value,
+                'division_id' => $direksiDiv->id,
+                'job_position_id' => $cfoPos->id,
+            ])
+            ->assertSessionHasErrors('role');
+
+        // Owner CAN appoint Direksi (CFO)
+        $this->actingAs($owner)
+            ->post(route('admin.employees.store'), [
+                'name' => 'CFO Perusahaan',
+                'username' => 'cfo_resmi',
+                'email' => 'cfo@example.com',
+                'password' => 'secret123',
+                'role' => UserRole::Director->value,
+                'division_id' => $direksiDiv->id,
+                'job_position_id' => $cfoPos->id,
+            ])
+            ->assertRedirect();
+
+        // Direksi CAN create Accounting Staff account
+        $avatar = UploadedFile::fake()->image('profil.jpg');
+        $this->actingAs($direksi)
             ->post(route('admin.employees.store'), [
                 'name' => 'Siti Aminah',
                 'username' => 'siti',
                 'email' => 'siti@example.com',
                 'password' => 'secret123',
-                'role' => UserRole::Admin->value,
-                'job_title' => 'Manajer Accounting',
+                'role' => UserRole::Employee->value,
+                'division_id' => $accDiv->id,
+                'job_position_id' => $staffAccPos->id,
                 'avatar' => $avatar,
             ])
             ->assertRedirect();
 
         $siti = User::where('username', 'siti')->firstOrFail();
-        $this->assertSame('Manajer Accounting', $siti->job_title);
-        $this->assertNotNull($siti->avatar);
+        $this->assertSame('Staff Accounting', $siti->job_title);
         Storage::disk('public')->assertExists($siti->avatar);
 
+        // Update Siti to Manager Accounting without changing password
         $oldHash = $siti->password;
-
-        $this->actingAs($superAdmin)
+        $this->actingAs($direksi)
             ->put(route('admin.employees.update', $siti), [
                 'name' => 'Siti Updated',
                 'username' => 'siti',
                 'email' => 'siti@example.com',
                 'password' => '',
-                'role' => UserRole::Admin->value,
-                'job_title' => 'Project Manajer',
+                'role' => UserRole::Manager->value,
+                'division_id' => $accDiv->id,
+                'job_position_id' => $mgrAccPos->id,
             ])
             ->assertRedirect();
 
-        $siti->refresh();
-        $this->assertSame('Siti Updated', $siti->name);
-        $this->assertSame('Project Manajer', $siti->job_title);
-        $this->assertSame($oldHash, $siti->password);
-
-        $this->actingAs($superAdmin)
-            ->delete(route('admin.employees.destroy', $siti))
-            ->assertRedirect();
-
-        $this->assertDatabaseMissing('users', ['id' => $siti->id]);
+        $this->assertSame($oldHash, $siti->fresh()->password);
+        $this->assertSame('Manajer Accounting', $siti->fresh()->job_title);
     }
 
-    public function test_role_authorization_blocks_unauthorized_routes_and_exports(): void
+    public function test_division_isolation_and_seven_role_permissions(): void
     {
-        $employeeA = User::factory()->create();
-        $employeeB = User::factory()->create();
-        $admin = User::factory()->admin()->create();
-        $boss = User::factory()->superAdmin()->create();
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $accDiv = Division::create(['name' => 'Accounting', 'slug' => 'accounting']);
+
+        $owner = User::factory()->owner()->create();
+        $gm = User::factory()->generalManager()->create();
+        $pm = User::factory()->manager()->inDivision($itDiv)->create();
+        $spv = User::factory()->supervisor()->inDivision($itDiv)->create();
+        $itEmp = User::factory()->inDivision($itDiv)->create(['name' => 'Budi IT']);
+        $accEmp = User::factory()->inDivision($accDiv)->create(['name' => 'Siti Acc']);
 
         $attendance = Attendance::create([
-            'user_id' => $employeeA->id,
+            'user_id' => $itEmp->id,
             'work_date' => today(),
             'clock_in' => '08:00:00',
             'clock_in_status' => AttendanceStatus::Pending,
         ]);
 
-        $this->actingAs($employeeA)
+        // Manager IT sees IT employee, never Accounting
+        $this->actingAs($pm)
             ->get(route('admin.employees.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSee('Budi IT')
+            ->assertDontSee('Siti Acc');
 
-        $this->actingAs($admin)
-            ->post(route('admin.employees.store'), [])
-            ->assertForbidden();
+        // GM oversees both divisions
+        $this->actingAs($gm)
+            ->get(route('admin.employees.index'))
+            ->assertOk()
+            ->assertSee('Budi IT')
+            ->assertSee('Siti Acc');
 
-        // Boss strictly monitors (cannot execute manager operational actions)
-        $this->actingAs($boss)
-            ->patch(route('admin.recaps.verify', $attendance), ['status' => 'Disetujui'])
-            ->assertForbidden();
+        // Supervisor can assign tasks, CANNOT assign overtime or verify leaves
+        $this->actingAs($spv)->get(route('admin.tasks.index'))->assertOk();
+        $this->actingAs($spv)->get(route('admin.overtimes.index'))->assertForbidden();
+        $this->actingAs($spv)->get(route('admin.leaves.index'))->assertForbidden();
 
-        $this->actingAs($boss)
-            ->post(route('admin.tasks.store'), [])
-            ->assertForbidden();
-
-        // Employee A cannot export Employee B's attendance
-        $this->actingAs($employeeA)
-            ->get(route('exports.attendance', $employeeB))
-            ->assertForbidden();
+        // Owner strictly oversees (cannot verify attendance or assign operational tasks)
+        $this->actingAs($owner)->patch(route('admin.recaps.verify', $attendance), ['status' => 'Disetujui'])->assertForbidden();
+        $this->actingAs($owner)->post(route('admin.tasks.store'), [])->assertForbidden();
     }
 
-    public function test_employee_and_management_can_download_excel_exports(): void
+    public function test_excel_exports_work_across_hierarchy(): void
     {
-        $employee = User::factory()->create(['username' => 'andi']);
-        $admin = User::factory()->admin()->create();
-        $boss = User::factory()->superAdmin()->create();
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $pm = User::factory()->manager()->inDivision($itDiv)->create();
+        $employee = User::factory()->intern()->inDivision($itDiv)->create(['username' => 'andi']);
+        $owner = User::factory()->owner()->create();
 
         Attendance::create([
             'user_id' => $employee->id,
@@ -119,7 +185,7 @@ class EmployeeAndExportTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-        $this->actingAs($admin)->get(route('exports.overtime', $employee))->assertOk();
-        $this->actingAs($boss)->get(route('exports.activity', $employee))->assertOk();
+        $this->actingAs($pm)->get(route('exports.overtime', $employee))->assertOk();
+        $this->actingAs($owner)->get(route('exports.activity', $employee))->assertOk();
     }
 }

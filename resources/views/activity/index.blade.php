@@ -1,20 +1,14 @@
 <x-layouts.app title="Rekap Aktivitas">
     <x-ui.page-header
-        :title="$isAdminView ? 'Rekap Aktivitas - ' . $employee->name : 'Rekap Aktivitas Saya'"
-        subtitle="Daftar progres pekerjaan yang terhubung dengan tugas, alasan perubahan, serta bukti penyelesaian."
+        :title="$isAdminView ? 'Rekap Aktivitas - ' . $employee->name : 'Rekap Aktivitas & Tugas Tuntas'"
+        subtitle="Daftar progres harian dan tugas yang sudah selesai. Aktivitas atau tugas yang tuntas tidak dapat diedit kembali."
     >
         <x-slot:actions>
             <x-ui.month-filter
                 :selected="$selectedMonth"
                 :export-url="route('exports.activity', $employee)"
-                :back-url="$isAdminView ? route('admin.recaps.index') : null"
+                :back-url="$isAdminView ? route('admin.recaps.index') : route('tasks.index')"
             />
-            @unless ($isAdminView)
-                <a href="{{ route('activity.create') }}" class="btn btn-primary btn-sm">
-                    <x-ui.icon name="plus" class="w-4 h-4" />
-                    Tambah Aktivitas
-                </a>
-            @endunless
         </x-slot:actions>
     </x-ui.page-header>
 
@@ -25,9 +19,9 @@
                     <thead>
                         <tr>
                             <th>No</th>
-                            <th>Tanggal</th>
+                            <th>Tanggal Progres</th>
                             <th>Tugas Terkait</th>
-                            <th>Aktivitas &amp; Detail</th>
+                            <th>Progres &amp; Detail</th>
                             <th>Status</th>
                             <th>Bukti Selesai / Riwayat Edit</th>
                             @unless ($isAdminView)
@@ -37,6 +31,9 @@
                     </thead>
                     <tbody>
                         @foreach ($items as $item)
+                            @php
+                                $locked = $item->isCompleted() || ($item->task?->isCompleted() ?? false);
+                            @endphp
                             <tr>
                                 <td>{{ $loop->iteration }}</td>
                                 <td class="whitespace-nowrap">{{ $item->formatted_logged_date }}</td>
@@ -44,7 +41,6 @@
                                 <td class="max-w-sm space-y-1">
                                     <p class="font-semibold text-slate-900">{{ $item->title }}</p>
                                     <p class="text-xs text-slate-600">{{ $item->detail }}</p>
-                                    <p class="text-[11px] text-slate-400">{{ $item->start_date->format('d M Y') }} - {{ $item->end_date->format('d M Y') }}</p>
                                 </td>
                                 <td>
                                     <x-ui.badge :tone="$item->status->badgeTone()">
@@ -67,7 +63,9 @@
                                 </td>
                                 @unless ($isAdminView)
                                     <td class="text-right whitespace-nowrap">
-                                        <div class="inline-flex items-center gap-1.5">
+                                        @if ($locked)
+                                            <x-ui.badge tone="neutral">Tuntas</x-ui.badge>
+                                        @else
                                             <button
                                                 type="button"
                                                 class="btn btn-secondary btn-sm"
@@ -78,21 +76,7 @@
                                                 <x-ui.icon name="pencil" class="w-4 h-4" />
                                                 Edit
                                             </button>
-
-                                            @unless ($item->isCompleted())
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-success btn-sm"
-                                                    data-modal-open="complete-activity-modal"
-                                                    data-modal-action="{{ route('activity.complete', $item) }}"
-                                                    data-has-task="{{ $item->task_id ? '1' : '0' }}"
-                                                    data-modal-fill="{{ json_encode(['completion_proof' => '', 'proof_file' => '', 'complete_task' => true]) }}"
-                                                >
-                                                    <x-ui.icon name="check" class="w-4 h-4" />
-                                                    Selesai
-                                                </button>
-                                            @endunless
-                                        </div>
+                                        @endif
                                     </td>
                                 @endunless
                             </tr>
@@ -102,14 +86,14 @@
             </div>
         </x-ui.card>
     @empty
-        <x-ui.empty-state title="Belum ada catatan aktivitas" description="Aktivitas kerja yang ditambahkan akan muncul di sini." />
+        <x-ui.empty-state title="Belum ada catatan aktivitas" description="Catat progres atau selesaikan tugas di halaman Tugas Manajer untuk melihat riwayatnya di sini." />
     @endforelse
 
     @unless ($isAdminView)
         <x-ui.modal id="edit-activity-modal" title="Edit Aktivitas & Detail">
             <form method="POST" class="space-y-4">
                 @csrf @method('PATCH')
-                <x-form.field name="title" label="Judul Aktivitas" required />
+                <x-form.field name="title" label="Judul Progres" required />
                 <x-form.field name="detail" label="Detail Pekerjaan" type="textarea" rows="3" required />
                 <x-form.field
                     name="edit_reason"
@@ -122,34 +106,6 @@
                 <div class="flex justify-end gap-2">
                     <button type="button" data-modal-close class="btn btn-secondary">Batal</button>
                     <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-                </div>
-            </form>
-        </x-ui.modal>
-
-        <x-ui.modal id="complete-activity-modal" title="Tandai Aktivitas Selesai">
-            <form method="POST" enctype="multipart/form-data" class="space-y-4">
-                @csrf @method('PATCH')
-                <x-form.field
-                    name="completion_proof"
-                    label="Bukti Penyelesaian (Wajib)"
-                    type="textarea"
-                    rows="3"
-                    placeholder="Tuliskan bukti bahwa pekerjaan memang sudah selesai (mis. link PR, hasil output, ringkasan verifikasi)..."
-                    required
-                />
-                <x-form.field
-                    name="proof_file"
-                    label="Lampiran File / Foto Bukti (Opsional)"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                />
-                <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer" data-task-complete-wrap>
-                    <input type="checkbox" name="complete_task" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <span>Tandai juga tugas terkait dari Manajer sebagai Selesai</span>
-                </label>
-                <div class="flex justify-end gap-2">
-                    <button type="button" data-modal-close class="btn btn-secondary">Batal</button>
-                    <button type="submit" class="btn btn-success">Selesai &amp; Kirim Bukti</button>
                 </div>
             </form>
         </x-ui.modal>

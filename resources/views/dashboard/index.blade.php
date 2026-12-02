@@ -1,40 +1,50 @@
-<x-layouts.app title="Dashboard Manajer">
+<x-layouts.app title="Dashboard Pimpinan">
+    @php
+        $user = auth()->user();
+        $canReviewLeave = in_array($user->role->value, ['manajer', 'general_manager'], true);
+        $scopeSubtitle = $user->isGeneralManager()
+            ? 'Lintas Divisi — Pantau kehadiran hari ini, beri tugas, atur lembur, dan verifikasi cuti.'
+            : 'Bidang: ' . $user->division_name . ' — Pantau absensi hari ini dan kelola tugas tim Anda.';
+    @endphp
+
     <x-ui.page-header
-        title="Dashboard Project Manajer"
-        subtitle="Pantau absensi hari ini, berikan tugas, atur lembur, dan verifikasi pengajuan cuti."
+        :title="'Dashboard ' . $user->display_job"
+        :subtitle="$scopeSubtitle"
     >
         <x-slot:actions>
             <a href="{{ route('admin.tasks.index') }}" class="btn btn-primary">
                 <x-ui.icon name="plus" class="w-4 h-4" />
-                Beri Tugas Karyawan
+                Beri Tugas Tim
             </a>
-            <a href="{{ route('admin.leaves.index') }}" class="btn btn-secondary">
-                Verifikasi Cuti ({{ $summary['pending_admin_leaves'] }})
-            </a>
+            @if ($canReviewLeave)
+                <a href="{{ route('admin.leaves.index') }}" class="btn btn-secondary">
+                    Verifikasi Cuti ({{ $summary['pending_admin_leaves'] }})
+                </a>
+            @endif
         </x-slot:actions>
     </x-ui.page-header>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <x-ui.stat-card label="Total Karyawan" :value="$summary['total_employees']" icon="users" tone="indigo" />
+        <x-ui.stat-card label="Anggota Tim" :value="$summary['total_employees']" icon="users" tone="indigo" />
         <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" />
         <x-ui.stat-card label="Absen Perlu Aksi" :value="$summary['today_pending']" icon="warning" tone="amber" />
         <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" />
         <x-ui.stat-card label="Cuti Perlu Cek" :value="$summary['pending_admin_leaves']" icon="calendar" tone="rose" />
     </div>
 
-    <x-ui.card :title="'Absensi Karyawan Hari Ini (' . now()->locale('id')->translatedFormat('d F Y') . ')'">
+    <x-ui.card :title="'Absensi Tim Hari Ini (' . now()->locale('id')->translatedFormat('d F Y') . ')'">
         <x-slot:actions>
             <a href="{{ route('admin.recaps.index') }}" class="btn btn-secondary btn-sm">Semua Rekap</a>
         </x-slot:actions>
 
         @if ($todayAttendances->isEmpty())
-            <x-ui.empty-state title="Belum ada yang absen hari ini" description="Catatan absensi karyawan pada hari ini akan tampil di sini untuk Anda setujui atau tolak." />
+            <x-ui.empty-state title="Belum ada yang absen hari ini" description="Catatan absensi bawahan Anda pada hari ini akan tampil di sini untuk Anda setujui atau tolak." />
         @else
             <div class="table-container">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Karyawan</th>
+                            <th>Anggota</th>
                             <th>Jam Masuk</th>
                             <th>Jam Keluar</th>
                             <th>Durasi</th>
@@ -92,8 +102,8 @@
         @endif
     </x-ui.card>
 
-    @if ($pendingLeaves->isNotEmpty())
-        <x-ui.card title="Pengajuan Cuti Menunggu Verifikasi Admin">
+    @if ($canReviewLeave && $pendingLeaves->isNotEmpty())
+        <x-ui.card title="Pengajuan Cuti Menunggu Verifikasi">
             <x-slot:actions>
                 <a href="{{ route('admin.leaves.index') }}" class="btn btn-primary btn-sm">Proses Semua</a>
             </x-slot:actions>

@@ -15,8 +15,8 @@ class LegacyAmalSeeder extends Seeder
     public function run(): void
     {
         $legacyUsers = [
-            ['id' => 1, 'name' => 'Daffa Apta Pratama', 'username' => 'daffa', 'email' => 'daffaaptapratama@gmail.com', 'password' => '$2y$10$iU4cCOAfv6Rg/QubpthPEum17.9hmPeIKUPUFLi7WttGb6pu9GFI.', 'role' => UserRole::SuperAdmin->value],
-            ['id' => 2, 'name' => 'Operator Barang', 'username' => 'opmbarang', 'email' => 'opmbarang@gmail.com', 'password' => '$2y$10$9p4vVp70RZb1K2tT/Xy6N.9J0VZ7j83dHzX3udo4SCe1UKoF9ALoW', 'role' => UserRole::Admin->value],
+            ['id' => 1, 'name' => 'Daffa Apta Pratama', 'username' => 'daffa', 'email' => 'daffaaptapratama@gmail.com', 'password' => '$2y$10$iU4cCOAfv6Rg/QubpthPEum17.9hmPeIKUPUFLi7WttGb6pu9GFI.', 'role' => UserRole::Director->value],
+            ['id' => 2, 'name' => 'Operator Barang', 'username' => 'opmbarang', 'email' => 'opmbarang@gmail.com', 'password' => '$2y$10$9p4vVp70RZb1K2tT/Xy6N.9J0VZ7j83dHzX3udo4SCe1UKoF9ALoW', 'role' => UserRole::Manager->value],
             ['id' => 3, 'name' => 'Operator Mahasiswa', 'username' => 'karyawan', 'email' => 'opmahasiswa@gmail.com', 'password' => '$2y$10$tuxOq2cB86bpg8aBe/iSR.TQgccfu943g0a0x7U7FjK7l48IrquB2', 'role' => UserRole::Employee->value],
             ['id' => 10, 'name' => 'anjas', 'username' => 'anjas', 'email' => 'anja@gmail.com', 'password' => '$2y$10$Sj66YgEMYTwDtFMQFtmcjer1eROBuyVgujIileMhEaKyO9wOlZubm', 'role' => UserRole::Employee->value],
             ['id' => 12, 'name' => 'galang', 'username' => 'galang', 'email' => 'galang@gmail.com', 'password' => '$2y$10$aT6L1qETkz3oI4y/swRl1e76ZQseE08brytVG5DCpJ7igk7nMe/yS', 'role' => UserRole::Employee->value],

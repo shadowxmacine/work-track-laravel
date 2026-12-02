@@ -1,7 +1,7 @@
 <x-layouts.app title="Beri Jam Lembur">
     <x-ui.page-header
-        title="Penugasan Jam Lembur"
-        subtitle="Berikan jam lembur kepada karyawan sesuai kebutuhan operasional atau proyek."
+        :title="'Penugasan Jam Lembur Bidang ' . auth()->user()->division_name"
+        subtitle="Berikan jam lembur kepada karyawan bidang Anda sesuai kebutuhan operasional atau proyek."
     >
         <x-slot:actions>
             <button type="button" class="btn btn-primary" data-modal-open="assign-overtime-modal">
@@ -17,13 +17,12 @@
         @endphp
 
         <form method="GET" class="flex flex-wrap items-center gap-2.5 mb-4">
-            <select name="employee_id" class="form-control !w-auto min-w-56">
+            <select name="employee_id" class="form-control !w-auto min-w-56" data-auto-submit>
                 <option value="">Semua Karyawan</option>
                 @foreach ($employeeOptions as $id => $label)
                     <option value="{{ $id }}" @selected((int) $selectedEmployeeId === (int) $id)>{{ $label }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
             @if ($selectedEmployeeId)
                 <a href="{{ url()->current() }}" class="btn btn-ghost btn-sm">Reset</a>
             @endif

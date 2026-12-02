@@ -18,6 +18,9 @@ return new class extends Migration
             $table->date('start_date');
             $table->date('due_date');
             $table->string('status', 30)->default('Proses')->index();
+            $table->string('attachment', 255)->nullable();
+            $table->text('completion_proof')->nullable();
+            $table->string('proof_file', 255)->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
         });

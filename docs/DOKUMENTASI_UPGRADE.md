@@ -1,199 +1,112 @@
-# Dokumentasi Lengkap Upgrade & Perubahan Bisnis Sistem Absensi Kerja (Laravel 13 + Tailwind CSS)
+# Dokumentasi Lengkap Sistem Absensi Kerja (7 Role Hierarki PT & Divisi IT)
 
-Dokumen ini merangkum seluruh perjalanan upgrade aplikasi **Absensi Kerja** dari **PHP Native** menjadi **Laravel 13**, **Blade Components**, **Tailwind CSS v4**, dan **Modular ES6 JavaScript**, lengkap dengan pembaruan alur bisnis (*Task -> Activity*, *Cuti Berjenjang*, *Manajemen Jabatan & Foto*), panduan penggunaan per role, serta penjelasan *logic* sistem.
+Dokumen ini merangkum arsitektur terbaru aplikasi **Absensi Kerja** menggunakan **Laravel 13**, **Blade Components**, **Tailwind CSS v4**, dan **Modular ES6 JavaScript**, mengimplementasikan seluruh **7 role jenjang organisasi (Level 1 s.d. Level 7)** dan pembagian **Divisi IT & Korporat** dari dokumen referensi PT.
 
 ---
 
 ## Daftar Isi
 
-1. [Ringkasan Perjalanan Upgrade (Awal s.d. Selesai)](#1-ringkasan-perjalanan-upgrade-awal-sd-selesai)
-2. [Prinsip Arsitektur Lazy Programmer Pro](#2-prinsip-arsitektur-lazy-programmer-pro)
-3. [Struktur Folder Proyek](#3-struktur-folder-proyek)
-4. [Daftar Fitur & Perubahan Alur Terbaru](#4-daftar-fitur--perubahan-alur-terbaru)
-5. [Panduan Penggunaan Aplikasi per Role](#5-panduan-penggunaan-aplikasi-per-role)
-6. [Penjelasan Logic & Alur Teknis Sistem](#6-penjelasan-logic--alur-teknis-sistem)
-7. [Verifikasi & Pengujian](#7-verifikasi--pengujian)
+1. [Pemetaan 7 Role & Divisi dari Dokumen PDF](#1-pemetaan-7-role--divisi-dari-dokumen-pdf)
+2. [Pemisahan File & Arsitektur Teknis](#2-pemisahan-file--arsitektur-teknis)
+3. [Fitur & Aturan Bisnis per Role](#3-fitur--aturan-bisnis-per-role)
+4. [Panduan Penggunaan & Akun Login](#4-panduan-penggunaan--akun-login)
+5. [Penjelasan Logic & Validasi Sistem](#5-penjelasan-logic--validasi-sistem)
+6. [Verifikasi & Pengujian](#6-verifikasi--pengujian)
 
 ---
 
-## 1. Ringkasan Perjalanan Upgrade (Awal s.d. Selesai)
+## 1. Pemetaan 7 Role & Divisi dari Dokumen PDF
 
-### Kondisi Awal (Legacy PHP Native)
-- Menggunakan PHP prosedural dengan AdminLTE/Bootstrap 4, jQuery, Summernote CDN, serta query SQL mentah tanpa perlindungan CSRF dan tanpa pemisahan file CSS/JS/PHP.
-- Tabel database lama bergantung pada `bulan`, `hari`, `tanggal` terpisah (`data_absen`), serta belum memiliki tabel penugasan kerja (`tasks`), pengajuan cuti (`leaves`), nama jabatan khusus (`job_title`), maupun foto profil (`avatar`).
+### 7 Role Sistem (`App\Enums\UserRole` & `App\Enums\CareerLevel`)
+1. **Level 1 — `magang` (*Entry-Level / Magang*):** `Intern / Trainee / Operator`.
+2. **Level 2 — `karyawan` (*Pelaksana*):** `Staff / Officer / Junior–Senior Specialist`.
+3. **Level 3 — `supervisor` (*Pemimpin Tim Kecil*):** `Team Leader / Tech Lead / Koordinator / Supervisor (SPV)`.
+4. **Level 4 — `manajer` (*Kepala Divisi*):** `Engineering Manager`, `PM`, `IT Manager`, `Manajer Accounting`, `HR Manager`.
+5. **Level 5 — `general_manager` (*Kepala Banyak Divisi*):** `General Manager (GM) / VP / Head of Department`.
+6. **Level 6 — `direksi` (*Pimpinan Tertinggi C-Level*):** `Direktur Utama (CEO)`, `CTO`, `CFO`, `COO`.
+7. **Level 7 — `owner` (*Pengawas & Pemilik*):** `Dewan Komisaris / Owner / Pemegang Saham`.
 
-### Tahapan Upgrade & Modernisasi
-1. **Persiapan & Backup Legacy:** Menjaga riwayat `.git`, menyimpan backup SQL lama di `database/legacy/amal.sql`, serta membangun kerangka **Laravel 13 (`v13.44.1`)** pada PHP 8.3+ dengan Vite 7, Tailwind CSS v4 (`@tailwindcss/vite`), dan PhpSpreadsheet `^5.12`.
-2. **Desain Schema Database Relasional (`absensi_laravel`):**
-   - `users`: `name`, `username`, `email`, `password`, `role` (`super-admin`, `admin`, `karyawan`), `job_title`, `avatar`.
-   - `attendances`: `user_id`, `work_date`, `clock_in`, `clock_in_status`, `clock_out`, `clock_out_status`, `note` (constraint unik `(user_id, work_date)`).
-   - `tasks`: penugasan dari Manajer ke Karyawan (`user_id`, `assigned_by`, `title`, `description`, `priority`, `start_date`, `due_date`, `status`, `completed_at`).
-   - `activities`: log progres harian yang terhubung ke `task_id`, dilengkapi `edit_reason`, `edited_at`, `completion_proof`, `proof_file`, dan `completed_at`.
-   - `overtimes`: penugasan jam lembur dari Manajer (`user_id`, `assigned_by`, `overtime_date`, `started_at`, `ended_at`, `agenda`, `official_note`).
-   - `leaves`: pengajuan cuti berjenjang (`user_id`, `leave_type`, `start_date`, `end_date`, `days_count`, `reason`, `attachment`, `status`, `verified_by`, `admin_note`, `approved_by`, `boss_note`).
-3. **Pemisahan File Ketat (1 File = 1 Bahasa):**
-   - CSS murni di `resources/css/` (`theme.css`, `ui.css`, `shell.css`).
-   - JavaScript ES6 murni di `resources/js/` dan `resources/js/modules/`.
-   - HTML Blade murni di `resources/views/` (nol `<style>`, `<script>`, `style=`, atau `onclick=`).
-4. **Seeder & Reset Akun Bersih:** `UserSeeder` mengisi 3 akun bersih per role (`superadmin`, `admin`, `karyawan`) dan `DemoSeeder` menambahkan sampel tugas, cuti, lembur, dan absensi hari sebelumnya.
-
----
-
-## 2. Prinsip Arsitektur Lazy Programmer Pro
-
-Fondasi aplikasi dirancang agar kode controller dan tampilan tetap pendek, bersih, dan reusable:
-- **Enums Terpusat (`app/Enums/`):** `UserRole`, `AttendanceStatus`, `ActivityStatus`, `TaskPriority`, `LeaveStatus`, `LeaveType` menyimpan label, warna badge, dan daftar opsi dropdown.
-- **Trait `BelongsToEmployee`:** Memberikan relasi `user()`, scope `forUser()`, dan scope `forMonth()` sekaligus ke 5 model (`Attendance`, `Task`, `Activity`, `Overtime`, `Leave`).
-- **Services Layer (`app/Services/`):** Logika bisnis utama dipusatkan di `AttendanceService`, `TaskService`, `ActivityService`, `LeaveService`, `RecapService`, dan `ExcelExportService`.
-- **FormRequests (`app/Http/Requests/`):** Seluruh aturan validasi & otorisasi request terisolasi dari controller.
-- **Komponen Blade & Universal JS Modal:**
-  - `<x-form.field />` menangani semua tipe input (`text`, `email`, `password`, `date`, `time`, `textarea`, `select`, `file`) beserta error-nya.
-  - `<x-ui.modal />` + `resources/js/modules/modal.js` menangani form tambah/ubah/verifikasi/selesai secara dinamis lewat `data-modal-*` tanpa menduplikasi modal per baris tabel.
+### Divisi & Jabatan Ter-Seed (`DivisionPositionSeeder`)
+- **Engineering & Software Development:** `Engineering Manager`, `Tech Lead`, `Full-Stack Developer`, `Frontend Developer`, `Backend Developer`, `Mobile Developer`, `Intern / Trainee Developer`.
+- **Data & Intelligence:** `Head of Data`, `Data Team Lead`, `Data Analyst`, `Data Engineer`, `Machine Learning / AI Engineer`, `Data Intern / Trainee`.
+- **Cybersecurity & Infrastructure:** `Infrastructure & Security Manager`, `DevOps Lead`, `Cybersecurity Analyst / SOC`, `Penetration Tester (Pentester)`, `DevOps / Cloud Engineer`.
+- **Product, Design & Quality:** `Product Manager (PM) / Project Manager`, `QA Supervisor (SPV)`, `UI/UX Designer`, `Quality Assurance (QA) Engineer`.
+- **IT Support & Sistem Internal:** `IT Manager`, `IT Support Coordinator`, `IT Support / SysAdmin`, `Application Developer`, `IT Operator / Magang`.
+- **Accounting & Keuangan:** `Manajer Accounting`, `Supervisor Keuangan`, `Staff Accounting`, `Staff Pajak`, `Admin Finance`, `Intern Keuangan`.
+- **HR & Operasional:** `General Manager (GM) / VP Operations`, `HR Manager`, `HR Supervisor (SPV)`, `Staff HR`, `Staff Operasional`.
+- **Direksi & Kepemimpinan (C-Level):** `Direktur Utama (CEO)`, `Direktur Teknologi (CTO)`, `Direktur Keuangan (CFO)`, `Direktur Operasional (COO)`.
+- **Dewan Komisaris & Pemilik:** `Owner / Pemegang Saham`, `Dewan Komisaris`.
 
 ---
 
-## 3. Struktur Folder Proyek
+## 2. Pemisahan File & Arsitektur Teknis
 
-```text
-app/
-├── Enums/                       # ActivityStatus, AttendanceStatus, LeaveStatus, LeaveType, TaskPriority, UserRole
-├── Http/
-│   ├── Controllers/
-│   │   ├── Admin/               # EmployeeController, LeaveController, OvertimeController, RecapController, TaskController
-│   │   ├── Auth/                # AuthenticatedSessionController
-│   │   ├── Boss/                # LeaveApprovalController, TaskMonitorController
-│   │   ├── ActivityController.php
-│   │   ├── AttendanceController.php
-│   │   ├── DashboardController.php
-│   │   ├── ExportController.php
-│   │   ├── LeaveController.php
-│   │   └── TaskController.php
-│   ├── Middleware/EnsureUserHasRole.php
-│   └── Requests/                # Activity, Attendance, Auth, Employee, Leave, Overtime, Task
-├── Models/                      # Activity, Attendance, Leave, Overtime, Task, User
-├── Services/                    # ActivityService, AttendanceService, ExcelExportService, LeaveService, RecapService, TaskService
-└── Traits/BelongsToEmployee.php
-
-resources/
-├── css/                         # app.css, base/theme.css, components/ui.css, layout/shell.css
-├── js/                          # app.js + modules/{clock,confirm,filter,modal,sidebar,toast}.js
-└── views/                       # Komponen reusable & halaman per modul (activity, admin, attendance, auth, boss, dashboard, leaves, overtime, tasks)
-```
+- **CSS Murni (`resources/css/`):** `app.css`, `base/theme.css`, `components/ui.css`, `layout/shell.css` (Tailwind CSS v4).
+- **JavaScript Murni (`resources/js/`):**
+  - `modules/filter.js`: pencarian tabel instan (`data-table-search`) & **auto-submit dropdown** (`data-auto-submit`) tanpa tombol Filter.
+  - `modules/position-filter.js`: **guard disable** pada modal tambah akun (`data-position-cascade` — jabatan dinonaktifkan sebelum memilih divisi) dan modal tambah jabatan (`data-division-role-guard` — tingkat role & level dinonaktifkan sebelum memilih divisi serta level otomatis tersinkron dengan role Level 1–7).
+  - `modules/modal.js`, `modules/clock.js`, `modules/sidebar.js`, `modules/confirm.js`, `modules/toast.js`.
+- **Blade HTML Murni (`resources/views/`):** Tidak ada `<style>`, `<script>`, `style=`, maupun `onclick=`.
 
 ---
 
-## 4. Daftar Fitur & Perubahan Alur Terbaru
+## 3. Fitur & Aturan Bisnis per Role
 
-### Perubahan Khusus Karyawan (`karyawan`)
-1. **Penghapusan Input & Rekap Lembur Karyawan:** Karyawan tidak lagi memiliki menu input lembur maupun rekap lembur; penugasan lembur dibuat oleh Admin/Manajer, dan karyawan cukup melihat jadwal lembur yang diberikan (jika ada) secara *read-only* pada Dashboard.
-2. **Penggantian ke Menu Pengajuan Cuti (`/cuti`):** Karyawan dapat mengajukan cuti dengan pilihan jenis cuti, rentang tanggal, alasan, dan lampiran pendukung, serta melacak status secara real-time.
-3. **Halaman Tugas dari Manajer (`/tugas`):** Karyawan melihat seluruh tugas dari Admin/Project Manajer, lengkap dengan prioritas, deadline, daftar progres yang telah dicatat, dan tombol **"Catat Progres Hari Ini"**.
-4. **Input Aktivitas Terhubung Tugas & Tanpa Pilih Status (`/aktivitas`):**
-   - Form input aktivitas mewajibkan memilih **Tugas Terkait** dari Manajer.
-   - Tidak ada dropdown status: setiap progres baru langsung berstatus **`Dalam Proses`**.
-   - Karyawan mengisikan apa saja pekerjaan yang sudah dikerjakan pada hari tersebut.
-5. **Rekap Aktivitas Tanpa Hapus (`/aktivitas/rekap`):**
-   - Tidak ada tombol hapus.
-   - Tombol **Edit** mewajibkan karyawan mengisi **Alasan Perubahan** yang jelas sebelum menyimpan perubahan aktivitas/detail.
-   - Tombol aksi berlabel jelas **"Selesai"** membuka modal yang mewajibkan karyawan mengisi **Bukti Penyelesaian** (teks wajib + file/foto bukti opsional), serta opsi langsung menandai tugas terkait sebagai selesai.
-6. **Card Dashboard Karyawan:** Label card diubah menjadi **"Total Jam Kerja Pada Hari Ini"** yang menampilkan total jam kerja pada hari tersebut (dan menghitung durasi berjalan otomatis bila sudah masuk namun belum absen keluar).
+### Seluruh 7 Role (`magang` s.d. `owner`)
+- **Absen Harian (`/absen`) & Rekap Absen Saya (`/presensi`):** Seluruh role dapat melakukan *Absen Masuk*, *Absen Keluar* dengan catatan progres, mengedit keterangan pribadi, dan ekspor Excel pribadi.
 
-### Perubahan Khusus Admin / Project Manajer (`admin`)
-1. **Dashboard Absensi Harian Langsung Aksi:** Tabel absensi pada Dashboard Admin kini menampilkan **absensi per hari ini saja** lengkap dengan tombol aksi langsung **Setujui** dan **Tolak**.
-2. **Halaman Beri & Pantau Tugas (`/admin/tugas`):** Admin dapat memberikan tugas baru kepada karyawan tertentu dan memantau progres harian beserta bukti penyelesaian tiap tugas.
-3. **Halaman Beri Jam Lembur (`/admin/lembur`):** Admin dapat menugaskan jam lembur kepada karyawan bila diperlukan.
-4. **Halaman Verifikasi Cuti (`/admin/cuti`):** Admin memeriksa validitas pengajuan cuti karyawan. Jika dinyatakan **Valid**, pengajuan otomatis diteruskan ke Super Admin (Boss); jika tidak valid, ditolak dengan catatan alasan.
+### Level 1–2 (`magang` & `karyawan`)
+1. **Tugas Atasan (`/tugas`):** Tabel rapi khusus tugas aktif (`Dalam Proses`) termasuk foto referensi tugas bila ada, pop-up **Catat Progres** per hari (tanpa tanggal mulai & target selesai), serta pop-up **Selesai** dengan wajib bukti penyelesaian.
+2. **Rekap Aktivitas (`/aktivitas/rekap`):** Progres yang masih `Dalam Proses` dapat di-Edit dengan alasan jelas; tugas/aktivitas yang sudah `Selesai` terkunci (`Tuntas`) tanpa tombol edit maupun hapus.
+3. **Ajukan Cuti (`/cuti`):** Mengirim pengajuan cuti beserta lampiran opsional.
 
-### Perubahan Khusus Super Admin / Boss (`super-admin`)
-1. **Peran Monitoring Eksekutif (Read-Only Oversight):** Pada Dashboard Boss (`/dashboard`), Pantau Tugas (`/boss/tugas`), dan Rekap Karyawan (`/rekap`), Boss hanya mengecek dan memantau data serta mengunduh laporan Excel tanpa mencampuri eksekusi operasional harian Manajer.
-2. **Cek & Keputusan Akhir Izin Cuti (`/boss/cuti`):** Boss mengecek seluruh pengajuan cuti dan menentukan izin akhir (**Izinkan** atau **Tolak**) atas pengajuan yang telah divalidasi Admin.
-3. **Kelola Akun, Foto Profil & Nama Jabatan (`/karyawan`):** Boss dapat memberikan **foto profil (`avatar`)** serta menuliskan **nama jabatan spesifik** (`job_title`) untuk masing-masing akun karyawan maupun admin (contoh: *Project Manajer*, *Manajer Accounting*, *Fullstack Developer*).
+### Level 3 (`supervisor` — Pemimpin Tim Kecil)
+- Dalam **divisinya sendiri**: dapat **Beri & Pantau Tugas** (`/admin/tugas`) untuk Level 1–2, **Verifikasi Absen Harian** di Dashboard & Rekap, melihat **Rekap Tim** & **Data Tim**, serta mengajukan cuti pribadi.
+
+### Level 4 (`manajer` — Kepala Divisi) & Level 5 (`general_manager` — Kepala Banyak Divisi)
+- **Manajer (Level 4):** Mengelola penuh **1 divisinya** (Beri Tugas untuk Level 1–3, Beri Jam Lembur, Verifikasi Absen Harian, Verifikasi Awal Cuti, Rekap Tim).
+- **General Manager (Level 5):** Mengelola dan memantau **lintas divisi** untuk Level 1–4 (dilengkapi filter divisi di Beri Tugas & Rekap Tim). Pengajuan cuti GM langsung diteruskan ke Direksi / Owner.
+
+### Level 6 (`direksi` — C-Level) & Level 7 (`owner` — Dewan Komisaris / Pemilik)
+- **Pengawasan Lintas Perusahaan:** Dashboard Executive (`/dashboard`), Pantau Tugas (`/boss/tugas`) dengan filter otomatis Divisi/Karyawan/Status/Prioritas, Rekap Tim (`/rekap`) + Export Excel.
+- **Persetujuan Cuti Final (`/boss/cuti`):** Memutuskan izin cuti yang telah divalidasi.
+- **Bidang & Jabatan (`/boss/jabatan`) & Data Akun (`/karyawan`):**
+  - **Direksi (Level 6):** Dapat mengelola Bidang/Jabatan serta akun **Level 1–5** (`magang` s.d. `general_manager`).
+  - **Owner (Level 7):** Berwenang penuh mengangkat & memberhentikan **Direksi (Level 6)** hingga seluruh jajaran (**Level 1–7**) sesuai struktur PT.
 
 ---
 
-## 5. Panduan Penggunaan Aplikasi per Role
+## 4. Panduan Penggunaan & Akun Login
 
-> **Akun Login Default (Password semua akun: `password`):**
-> - **Boss (Super Admin):** `superadmin`
-> - **Admin (Project Manajer):** `admin`
-> - **Karyawan:** `karyawan`
+Semua akun demo memakai password **`password`**:
 
-### A. Cara Penggunaan — Karyawan
-1. Login dengan username `karyawan` → masuk ke **Absen Harian** (`/absen`).
-2. Klik **Absen Masuk** saat mulai bekerja. Card **Total Jam Kerja Pada Hari Ini** di Dashboard akan menghitung durasi hari tersebut.
-3. Buka menu **Tugas Manajer** (`/tugas`) untuk melihat tugas yang diberikan, lalu klik **Catat Progres Hari Ini** (atau buka **Input Aktivitas**) untuk melaporkan apa saja yang dikerjakan hari ini (otomatis berstatus `Dalam Proses`).
-4. Buka **Rekap Aktivitas** (`/aktivitas/rekap`):
-   - Klik **Edit** bila ingin mengubah judul/detail aktivitas dan tuliskan **Alasan Perubahan**.
-   - Klik **Selesai** bila pekerjaan rampung dan lampirkan **Bukti Penyelesaian** (teks & file opsional).
-5. Saat pulang, kembali ke **Absen Harian**, klik **Absen Keluar** dan isi catatan progres harian.
-6. Bila perlu cuti, buka menu **Ajukan Cuti** (`/cuti`), isi formulir cuti, lalu pantau status hingga disetujui Boss.
-
-### B. Cara Penggunaan — Admin (Project Manajer / Manajer)
-1. Login dengan username `admin` → di **Dashboard Manajer** langsung terlihat tabel **Absensi Karyawan Hari Ini**; klik **Setujui** atau **Tolak** pada baris karyawan.
-2. Buka **Beri Tugas** (`/admin/tugas`) → klik **Beri Tugas Baru**, pilih karyawan, isi instruksi, prioritas, dan deadline, serta pantau progres & bukti karyawan di halaman yang sama.
-3. Buka **Beri Lembur** (`/admin/lembur`) bila ada karyawan yang perlu ditugaskan lembur.
-4. Buka **Verifikasi Cuti** (`/admin/cuti`) → periksa lampiran & alasan cuti karyawan, lalu pilih **Valid (Teruskan)** agar masuk ke daftar persetujuan Boss, atau **Tolak** dengan alasan.
-
-### C. Cara Penggunaan — Super Admin (Boss)
-1. Login dengan username `superadmin` → lihat ringkasan perusahaan hari ini di **Dashboard Executive**.
-2. Buka **Persetujuan Cuti** (`/boss/cuti`) untuk mengecek siapa saja yang izin cuti dan klik **Izinkan** atau **Tolak** untuk pengajuan yang sudah divalidasi Admin.
-3. Buka **Pantau Tugas** (`/boss/tugas`) atau **Rekap Karyawan** (`/rekap`) untuk mengecek progres pekerjaan, kehadiran, lembur, serta mengunduh file Excel `.xlsx`.
-4. Buka **Akun & Jabatan** (`/karyawan`) untuk menambah/mengubah akun karyawan maupun admin, mengunggah **Foto Profil**, dan menentukan **Nama Jabatan** masing-masing.
+- `owner` (Level 7 — *Owner / Pemegang Saham*)
+- `direksi` (Level 6 — *Direktur Utama (CEO)*)
+- `gm` (Level 5 — *General Manager (GM) / VP Operations*)
+- `manajer` (Level 4 — *Engineering Manager* — *Engineering & Software Development*)
+- `manajer_accounting` (Level 4 — *Manajer Accounting* — *Accounting & Keuangan*)
+- `supervisor` (Level 3 — *Tech Lead* — *Engineering & Software Development*)
+- `karyawan` (Level 2 — *Full-Stack Developer* — *Engineering & Software Development*)
+- `karyawan_accounting` (Level 2 — *Staff Accounting* — *Accounting & Keuangan*)
+- `magang` (Level 1 — *Intern / Trainee Developer* — *Engineering & Software Development*)
 
 ---
 
-## 6. Penjelasan Logic & Alur Teknis Sistem
+## 5. Penjelasan Logic & Validasi Sistem
 
-### Diagram Alur Tugas, Aktivitas, dan Cuti
-
-```mermaid
-flowchart TD
-    subgraph Alur Tugas & Aktivitas
-        M[Admin / PM Beri Tugas] --> T[(tasks: status Proses)]
-        T --> K1[Karyawan Catat Progres Harian]
-        K1 --> A[(activities: task_id, status Proses)]
-        A -->|Perlu Revisi| E[Edit Wajib Isi Alasan]
-        A -->|Rampung| S[Klik Selesai Wajib Isi Bukti + File]
-        S --> T2[(activities & tasks: status Complete)]
-    end
-
-    subgraph Alur Cuti Berjenjang
-        C1[Karyawan Ajukan Cuti] --> L1[(leaves: pending_admin)]
-        L1 --> V[Admin Cek Validitas]
-        V -->|Tidak Valid| L2[(leaves: rejected_admin)]
-        V -->|Valid| L3[(leaves: pending_boss)]
-        L3 --> B[Boss Cek & Putuskan]
-        B -->|Izinkan| L4[(leaves: approved)]
-        B -->|Tolak| L5[(leaves: rejected_boss)]
-    end
-```
-
-### Detail Logic Inti
-1. **Logic Role & Pemisahan Hak Eksekusi (`EnsureUserHasRole`):**
-   - Route dipisahkan ke `role:karyawan`, `role:admin`, `role:super-admin`, dan `role:super-admin,admin`.
-   - Boss (`super-admin`) hanya memiliki akses monitoring pada tugas/rekap serta otoritas penuh pada persetujuan cuti final dan manajemen akun/foto/jabatan, sedangkan eksekusi harian (absen, tugas, lembur, cek awal cuti) ditangani oleh `admin`.
-2. **Logic Jam Kerja Hari Ini (`RecapService::todayWorkDurationLabel`):**
-   - Jika belum absen masuk: mengembalikan `0 jam 0 menit`.
-   - Jika sudah absen masuk dan belum absen keluar: menghitung selisih menit dari `clock_in` hingga `now()` dengan label `(Berjalan)`.
-   - Jika sudah absen keluar: menampilkan durasi final dari `Attendance::duration_label`.
-3. **Logic Aktivitas Terhubung Tugas (`ActivityService`):**
-   - `createProgress()` memverifikasi kepemilikan `Task` (`$task->user_id === $employee->id`) dan memaksa `status = ActivityStatus::Process`.
-   - `editWithReason()` mewajibkan `edit_reason` minimal 5 karakter dan menyimpan `edited_at = now()`.
-   - `markCompleted()` memvalidasi aktivitas belum selesai, menyimpan `completion_proof` & opsional upload file ke disk `public/proofs/`, serta menutup `Task` terkait menjadi `Complete` jika opsi `complete_task` dicentang.
-4. **Logic Cuti 2 Tahap (`LeaveService`):**
-   - `submit()` menghitung `days_count` inklusif (`diffInDays + 1`), menyimpan lampiran di `public/leaves/`, dan menyetel `pending_admin`.
-   - `verifyByAdmin()` hanya memproses `pending_admin` → `pending_boss` atau `rejected_admin`.
-   - `decideByBoss()` menolak jika belum berstatus `pending_boss`, memastikan seluruh cuti wajib melewati validasi Admin terlebih dahulu sebelum diputuskan Boss.
-5. **Logic Upload Foto & Jabatan (`Admin/EmployeeController`):**
-   - Saat Boss menyimpan/memperbarui akun dengan `avatar`, foto lama dihapus otomatis dari `Storage::disk('public')` lalu foto baru disimpan di `avatars/`. `User::display_job` menampilkan `job_title` kustom (atau fallback ke label role jika kosong).
+1. **Hierarki Level Numerik (`UserRole::level()` & `User::canViewEmployee()`):**
+   - Level 6–7 (`direksi`, `owner`) melihat seluruh akun; namun hanya `owner` (Level 7) yang dapat mengubah/mengangkat role `direksi`/`owner` via `UserRole::canManageRole()`.
+   - Level 5 (`general_manager`) melihat & mengelola Level 1–4 lintas divisi.
+   - Level 3–4 (`supervisor`, `manajer`) hanya melihat & mengelola level di bawahnya dalam `division_id` yang sama.
+2. **Guard Dropdown Terkunci (`position-filter.js` + `ValidatesDivisionPosition`):**
+   - Pada form Tambah Akun, dropdown jabatan tetap `disabled` sebelum memilih Bidang/Divisi.
+   - Pada form Tambah Jabatan, dropdown Role & Level tetap `disabled` sebelum memilih Bidang/Divisi, dan backend memastikan pasangan `(division_id, role, career_level, job_position_id)` selalu valid.
 
 ---
 
-## 7. Verifikasi & Pengujian
+## 6. Verifikasi & Pengujian
 
-Seluruh fitur baru dan perubahan alur diuji otomatis menggunakan PHPUnit & Laravel Pint:
-- `php artisan storage:link` — menghubungkan `public/storage` ke `storage/app/public`.
-- `php artisan migrate:fresh --seed` — memastikan skema tabel baru & seeder berjalan bersih di MySQL `absensi_laravel`.
-- `npm run build` — membangun bundel CSS Tailwind v4 & JS produksi tanpa error.
-- `php artisan test` — memverifikasi seluruh skenario Auth, Absensi, Tugas & Aktivitas, Cuti Berjenjang, Lembur Admin, Manajemen Foto/Jabatan, Otorisasi Boss/Admin/Karyawan, Ekspor Excel, serta rendering seluruh view Blade.
-- `./vendor/bin/pint --test` — memastikan format kode PHP bersih sesuai standar Laravel.
+- `php artisan migrate:fresh --seed` — membangun skema database & mengisi 9 divisi, 45 jabatan PT/IT, dan 9 akun demo mencakup seluruh 7 role PDF.
+- `npm run build` — membangun aset CSS Tailwind v4 & Vite JS produksi.
+- `php artisan test` — memverifikasi absensi semua 7 role, hierarki wewenang Level 1–7 (termasuk wewenang Owner atas Direksi), isolasi divisi, alur tugas/aktivitas, cuti berjenjang, dan ekspor Excel.
+- `./vendor/bin/pint --test` — memastikan format kode PHP sesuai standar Laravel Pint.

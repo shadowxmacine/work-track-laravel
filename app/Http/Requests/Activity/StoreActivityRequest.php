@@ -16,8 +16,6 @@ class StoreActivityRequest extends FormRequest
         return [
             'task_id' => ['required', 'exists:tasks,id'],
             'title' => ['required', 'string', 'max:500'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'detail' => ['required', 'string', 'max:2000'],
         ];
     }
@@ -26,10 +24,8 @@ class StoreActivityRequest extends FormRequest
     {
         return [
             'task_id.required' => 'Pilih tugas dari manajer yang sedang dikerjakan.',
-            'title.required' => 'Judul progres / aktivitas wajib diisi.',
-            'start_date.required' => 'Tanggal mulai wajib diisi.',
-            'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
-            'detail.required' => 'Uraian pekerjaan yang dilakukan hari ini wajib diisi.',
+            'title.required' => 'Judul progres harian wajib diisi.',
+            'detail.required' => 'Catatan progres pekerjaan hari ini wajib diisi.',
         ];
     }
 }

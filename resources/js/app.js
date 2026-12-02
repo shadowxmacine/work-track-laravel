@@ -4,7 +4,8 @@ import { initModals } from './modules/modal';
 import { initConfirmations } from './modules/confirm';
 import { initToasts } from './modules/toast';
 import { initLiveClock } from './modules/clock';
-import { initTableFilter } from './modules/filter';
+import { initAutoSubmitFilters, initTableFilter } from './modules/filter';
+import { initDivisionRoleGuard, initPositionCascade } from './modules/position-filter';
 
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
@@ -13,4 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initToasts();
     initLiveClock();
     initTableFilter();
+    initAutoSubmitFilters();
+    initPositionCascade();
+    initDivisionRoleGuard();
 });

@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'job_title', 'avatar'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role', 'division_id', 'job_position_id', 'job_title', 'avatar'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -28,6 +29,16 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
+    }
+
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(Division::class);
+    }
+
+    public function jobPosition(): BelongsTo
+    {
+        return $this->belongsTo(JobPosition::class);
     }
 
     public function attendances(): HasMany
@@ -62,7 +73,17 @@ class User extends Authenticatable
 
     protected function displayJob(): Attribute
     {
-        return Attribute::get(fn () => $this->job_title ?: ($this->role?->label() ?? '-'));
+        return Attribute::get(fn () => $this->jobPosition?->name ?? $this->job_title ?? ($this->role?->label() ?? '-'));
+    }
+
+    protected function levelLabel(): Attribute
+    {
+        return Attribute::get(fn () => $this->jobPosition?->career_level?->shortLabel() ?? $this->role?->careerLevel()->shortLabel());
+    }
+
+    protected function divisionName(): Attribute
+    {
+        return Attribute::get(fn () => $this->division?->name ?? '-');
     }
 
     protected function avatarUrl(): Attribute
@@ -70,19 +91,34 @@ class User extends Authenticatable
         return Attribute::get(fn () => $this->avatar ? Storage::url($this->avatar) : null);
     }
 
-    public function isSuperAdmin(): bool
+    public function isOwner(): bool
     {
-        return $this->role === UserRole::SuperAdmin;
+        return $this->role === UserRole::Owner;
+    }
+
+    public function isDirector(): bool
+    {
+        return $this->role === UserRole::Director;
     }
 
     public function isBoss(): bool
     {
-        return $this->isSuperAdmin();
+        return $this->role?->isExecutive() ?? false;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->isBoss();
+    }
+
+    public function isGeneralManager(): bool
+    {
+        return $this->role === UserRole::GeneralManager;
     }
 
     public function isManager(): bool
     {
-        return $this->role === UserRole::Admin;
+        return $this->role?->isOperationalLeader() ?? false;
     }
 
     public function isAdmin(): bool
@@ -92,7 +128,7 @@ class User extends Authenticatable
 
     public function isEmployee(): bool
     {
-        return $this->role === UserRole::Employee;
+        return $this->role?->isExecutor() ?? false;
     }
 
     public function hasRole(string ...$roles): bool
@@ -100,14 +136,65 @@ class User extends Authenticatable
         return $this->role && in_array($this->role->value, $roles, true);
     }
 
-    public function canViewEmployee(self $employee): bool
+    public function canViewEmployee(self $target): bool
     {
-        return $this->isAdmin() || $this->id === $employee->id;
+        if ($this->id === $target->id) {
+            return true;
+        }
+
+        if ($this->isBoss()) {
+            return true;
+        }
+
+        if ($this->isGeneralManager()) {
+            return $target->role->level() < $this->role->level();
+        }
+
+        if ($this->isManager()) {
+            return $this->division_id !== null
+                && $this->division_id === $target->division_id
+                && $target->role->level() < $this->role->level();
+        }
+
+        return false;
     }
 
     public function scopeEmployees(Builder $query): Builder
     {
-        return $query->where('role', UserRole::Employee);
+        return $query->whereIn('role', [UserRole::Intern->value, UserRole::Employee->value]);
+    }
+
+    public function scopeSubordinatesOf(Builder $query, self $viewer): Builder
+    {
+        $maxLevel = $viewer->isOwner() ? 7 : ($viewer->role->level() - 1);
+
+        $subRoles = collect(UserRole::cases())
+            ->filter(fn (UserRole $r) => $r->level() <= $maxLevel)
+            ->map(fn (UserRole $r) => $r->value)
+            ->values()
+            ->all();
+
+        $query->whereIn('role', $subRoles);
+
+        if ($viewer->role === UserRole::Supervisor || $viewer->role === UserRole::Manager) {
+            $query->where('division_id', $viewer->division_id);
+        }
+
+        return $query;
+    }
+
+    public function scopeManagedBy(Builder $query, self $viewer): Builder
+    {
+        if ($viewer->isBoss()) {
+            return $query;
+        }
+
+        return $query->subordinatesOf($viewer);
+    }
+
+    public function scopeInDivision(Builder $query, ?int $divisionId): Builder
+    {
+        return $divisionId ? $query->where('division_id', $divisionId) : $query;
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

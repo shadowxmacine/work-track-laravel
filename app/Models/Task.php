@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'user_id',
@@ -20,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'start_date',
     'due_date',
     'status',
+    'attachment',
+    'completion_proof',
+    'proof_file',
     'completed_at',
 ])]
 class Task extends Model
@@ -50,6 +54,16 @@ class Task extends Model
     protected function formattedRange(): Attribute
     {
         return Attribute::get(fn () => $this->start_date->format('d M Y').' - '.$this->due_date->format('d M Y'));
+    }
+
+    protected function attachmentUrl(): Attribute
+    {
+        return Attribute::get(fn () => $this->attachment ? Storage::url($this->attachment) : null);
+    }
+
+    protected function proofFileUrl(): Attribute
+    {
+        return Attribute::get(fn () => $this->proof_file ? Storage::url($this->proof_file) : null);
     }
 
     public function isCompleted(): bool

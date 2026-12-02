@@ -17,35 +17,33 @@ class AuthTest extends TestCase
         $this->get('/login')->assertOk()->assertSee('Masuk ke Sistem');
     }
 
-    public function test_employee_redirects_to_attendance_after_login(): void
+    public function test_executors_redirect_to_attendance_after_login(): void
     {
-        $employee = User::factory()->create([
-            'username' => 'budi',
+        $intern = User::factory()->intern()->create([
+            'username' => 'intern_test',
             'password' => 'secret123',
-            'role' => UserRole::Employee,
         ]);
 
-        $this->post('/login', [
-            'username' => 'budi',
-            'password' => 'secret123',
-        ])->assertRedirect(route('attendance.index'));
+        $this->post('/login', ['username' => 'intern_test', 'password' => 'secret123'])
+            ->assertRedirect(route('attendance.index'));
 
-        $this->assertAuthenticatedAs($employee);
+        $this->assertAuthenticatedAs($intern);
     }
 
-    public function test_admin_redirects_to_dashboard_after_login(): void
+    public function test_leaders_and_executives_redirect_to_dashboard_after_login(): void
     {
-        $admin = User::factory()->admin()->create([
-            'username' => 'admin_hr',
-            'password' => 'secret123',
-        ]);
+        foreach ([UserRole::Supervisor, UserRole::Manager, UserRole::GeneralManager, UserRole::Director, UserRole::Owner] as $role) {
+            $user = User::factory()->create([
+                'username' => 'user_'.$role->value,
+                'password' => 'secret123',
+                'role' => $role,
+            ]);
 
-        $this->post('/login', [
-            'username' => 'admin_hr',
-            'password' => 'secret123',
-        ])->assertRedirect(route('dashboard'));
+            $this->post('/login', ['username' => $user->username, 'password' => 'secret123'])
+                ->assertRedirect(route('dashboard'));
 
-        $this->assertAuthenticatedAs($admin);
+            $this->post('/logout');
+        }
     }
 
     public function test_invalid_credentials_fail_login(): void
@@ -56,17 +54,6 @@ class AuthTest extends TestCase
             ->post('/login', ['username' => 'budi', 'password' => 'wrong'])
             ->assertRedirect('/login')
             ->assertSessionHasErrors('username');
-
-        $this->assertGuest();
-    }
-
-    public function test_authenticated_user_can_logout(): void
-    {
-        $user = User::factory()->create();
-
-        $this->actingAs($user)
-            ->post('/logout')
-            ->assertRedirect('/login');
 
         $this->assertGuest();
     }

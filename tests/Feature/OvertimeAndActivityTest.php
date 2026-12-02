@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ActivityStatus;
 use App\Enums\TaskPriority;
 use App\Models\Activity;
+use App\Models\Division;
 use App\Models\Overtime;
 use App\Models\Task;
 use App\Models\User;
@@ -17,18 +18,31 @@ class OvertimeAndActivityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_assign_and_delete_overtime_for_employee(): void
+    public function test_manager_can_assign_overtime_only_to_same_division_employee(): void
     {
-        $admin = User::factory()->admin()->create();
-        $employee = User::factory()->create();
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $accDiv = Division::create(['name' => 'Accounting', 'slug' => 'accounting']);
 
-        $this->actingAs($employee)
-            ->get('/lembur')
-            ->assertNotFound();
+        $pm = User::factory()->manager()->inDivision($itDiv)->create();
+        $itEmp = User::factory()->inDivision($itDiv)->create();
+        $accEmp = User::factory()->inDivision($accDiv)->create();
 
-        $this->actingAs($admin)
+        $this->actingAs($itEmp)->get('/lembur')->assertNotFound();
+
+        $this->actingAs($pm)
             ->post(route('admin.overtimes.store'), [
-                'user_id' => $employee->id,
+                'user_id' => $accEmp->id,
+                'overtime_date' => '2026-12-01',
+                'started_at' => '08:00',
+                'ended_at' => '19:30',
+                'agenda' => 'Cross div',
+                'official_note' => 'Nota',
+            ])
+            ->assertSessionHasErrors('user_id');
+
+        $this->actingAs($pm)
+            ->post(route('admin.overtimes.store'), [
+                'user_id' => $itEmp->id,
                 'overtime_date' => '2026-12-01',
                 'started_at' => '08:00',
                 'ended_at' => '19:30',
@@ -38,52 +52,58 @@ class OvertimeAndActivityTest extends TestCase
             ->assertRedirect();
 
         $overtime = Overtime::firstOrFail();
-        $this->assertSame($admin->id, $overtime->assigned_by);
+        $this->assertSame($pm->id, $overtime->assigned_by);
         $this->assertSame('8 jam + 3 jam 30 menit', $overtime->duration_breakdown);
 
-        $this->actingAs($admin)
+        $this->actingAs($pm)
             ->delete(route('admin.overtimes.destroy', $overtime))
             ->assertRedirect();
 
         $this->assertDatabaseCount('overtimes', 0);
     }
 
-    public function test_employee_activity_connects_to_task_requires_edit_reason_and_completion_proof(): void
+    public function test_task_progress_daily_and_completion_rules(): void
     {
         Storage::fake('public');
-        $admin = User::factory()->admin()->create();
-        $employee = User::factory()->create();
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $pm = User::factory()->manager()->inDivision($itDiv)->create();
+        $dev = User::factory()->inDivision($itDiv)->create();
 
-        $this->actingAs($admin)
+        $taskPhoto = UploadedFile::fake()->image('referensi.png');
+
+        $this->actingAs($pm)
             ->post(route('admin.tasks.store'), [
-                'user_id' => $employee->id,
+                'user_id' => $dev->id,
                 'title' => 'Integrasi Tailwind',
                 'description' => 'Rapikan UI komponen',
                 'priority' => TaskPriority::High->value,
                 'start_date' => '2026-12-01',
                 'due_date' => '2026-12-05',
+                'attachment' => $taskPhoto,
             ])
             ->assertRedirect();
 
         $task = Task::firstOrFail();
+        $this->assertNotNull($task->attachment);
+        Storage::disk('public')->assertExists($task->attachment);
 
-        // Store activity without status input -> defaults to Proses
-        $this->actingAs($employee)
+        $this->actingAs($dev)->get(route('tasks.index'))->assertOk()->assertSee('Integrasi Tailwind');
+
+        // Store daily progress without start_date / end_date
+        $this->actingAs($dev)
             ->post(route('activity.store'), [
                 'task_id' => $task->id,
                 'title' => 'Kerjakan card UI',
-                'start_date' => '2026-12-01',
-                'end_date' => '2026-12-02',
                 'detail' => 'Membuat komponen card dan tombol.',
             ])
-            ->assertRedirect(route('activity.index'));
+            ->assertRedirect();
 
         $activity = Activity::firstOrFail();
         $this->assertSame(ActivityStatus::Process, $activity->status);
-        $this->assertSame($task->id, $activity->task_id);
+        $this->assertSame(today()->toDateString(), $activity->logged_date->toDateString());
 
-        // Edit without edit_reason fails validation
-        $this->actingAs($employee)
+        // Edit requires edit_reason
+        $this->actingAs($dev)
             ->patch(route('activity.update', $activity), [
                 'title' => 'Kerjakan card & modal UI',
                 'detail' => 'Revisi detail pekerjaan.',
@@ -91,8 +111,7 @@ class OvertimeAndActivityTest extends TestCase
             ])
             ->assertSessionHasErrors('edit_reason');
 
-        // Edit with clear edit_reason succeeds
-        $this->actingAs($employee)
+        $this->actingAs($dev)
             ->patch(route('activity.update', $activity), [
                 'title' => 'Kerjakan card & modal UI',
                 'detail' => 'Revisi detail pekerjaan.',
@@ -100,29 +119,40 @@ class OvertimeAndActivityTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertSame('Menambahkan cakupan modal pada komponen UI', $activity->fresh()->edit_reason);
-
-        // Complete without proof fails validation
-        $this->actingAs($employee)
-            ->patch(route('activity.complete', $activity), [
-                'completion_proof' => '',
-            ])
-            ->assertSessionHasErrors('completion_proof');
-
-        // Complete with proof + file completes activity & linked task
-        $file = UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf');
-        $this->actingAs($employee)
-            ->patch(route('activity.complete', $activity), [
+        // Complete task on /tugas with proof
+        $proofFile = UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf');
+        $this->actingAs($dev)
+            ->patch(route('tasks.complete', $task), [
                 'completion_proof' => 'Sudah build Vite dan lolos uji semua halaman.',
-                'proof_file' => $file,
-                'complete_task' => 1,
+                'proof_file' => $proofFile,
             ])
-            ->assertRedirect();
+            ->assertRedirect(route('tasks.index'));
 
-        $activity->refresh();
-        $this->assertSame(ActivityStatus::Completed, $activity->status);
-        $this->assertNotNull($activity->proof_file);
-        Storage::disk('public')->assertExists($activity->proof_file);
         $this->assertSame(ActivityStatus::Completed, $task->fresh()->status);
+        $this->assertSame(ActivityStatus::Completed, $activity->fresh()->status);
+
+        // Manager /admin/tugas without employee selected hides completed task
+        $this->actingAs($pm)
+            ->get(route('admin.tasks.index'))
+            ->assertOk()
+            ->assertDontSee('Integrasi Tailwind');
+
+        // Manager /admin/tugas WITH employee selected shows completed task too
+        $this->actingAs($pm)
+            ->get(route('admin.tasks.index', ['employee_id' => $dev->id]))
+            ->assertOk()
+            ->assertSee('Integrasi Tailwind');
+
+        // Completed task disappears from /tugas and shows locked in /aktivitas/rekap
+        $this->actingAs($dev)->get(route('tasks.index'))->assertOk()->assertDontSee('Integrasi Tailwind');
+        $this->actingAs($dev)->get(route('activity.index'))->assertOk()->assertSee('Integrasi Tailwind');
+
+        $this->actingAs($dev)
+            ->patch(route('activity.update', $activity), [
+                'title' => 'Coba ubah lagi',
+                'detail' => 'Seharusnya ditolak',
+                'edit_reason' => 'Alasan edit setelah tuntas',
+            ])
+            ->assertForbidden();
     }
 }

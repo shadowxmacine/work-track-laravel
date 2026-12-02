@@ -2,12 +2,13 @@
 
 namespace App\Http\Requests\Employee;
 
-use App\Enums\UserRole;
+use App\Http\Requests\Employee\Concerns\ValidatesDivisionPosition;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreEmployeeRequest extends FormRequest
 {
+    use ValidatesDivisionPosition;
+
     public function authorize(): bool
     {
         return $this->user()?->isSuperAdmin() ?? false;
@@ -20,9 +21,7 @@ class StoreEmployeeRequest extends FormRequest
             'username' => ['required', 'string', 'max:100', 'alpha_dash', 'unique:users,username'],
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', Rule::enum(UserRole::class)],
-            'job_title' => ['required', 'string', 'max:100'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ...$this->divisionPositionRules(),
         ];
     }
 
@@ -32,7 +31,8 @@ class StoreEmployeeRequest extends FormRequest
             'username.unique' => 'Username sudah terdaftar. Gunakan username lain.',
             'email.unique' => 'Email sudah terdaftar. Gunakan email lain.',
             'password.min' => 'Password minimal 6 karakter.',
-            'job_title.required' => 'Nama jabatan wajib diisi.',
+            'division_id.required' => 'Bidang divisi wajib dipilih untuk Manajer dan Karyawan.',
+            'job_position_id.required' => 'Jabatan pekerjaan wajib dipilih sesuai bidangnya.',
             'avatar.image' => 'Foto profil harus berupa gambar (JPG, PNG, WEBP).',
         ];
     }

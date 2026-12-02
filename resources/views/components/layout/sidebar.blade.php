@@ -1,29 +1,34 @@
 @php
     $user = auth()->user();
+    $canApproveInitialLeave = in_array($user->role->value, ['manajer', 'general_manager'], true);
 
     $menus = collect([
         ['label' => 'Dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'icon' => 'home', 'show' => true],
 
-        // Karyawan
-        ['label' => 'Absen Harian', 'route' => 'attendance.index', 'pattern' => 'attendance.index', 'icon' => 'check-circle', 'show' => $user->isEmployee()],
-        ['label' => 'Rekap Absen', 'route' => 'attendance.history', 'pattern' => 'attendance.history', 'icon' => 'calendar', 'show' => $user->isEmployee()],
-        ['label' => 'Tugas Manajer', 'route' => 'tasks.index', 'pattern' => 'tasks.*', 'icon' => 'clipboard', 'show' => $user->isEmployee()],
-        ['label' => 'Input Aktivitas', 'route' => 'activity.create', 'pattern' => 'activity.create', 'icon' => 'plus', 'show' => $user->isEmployee()],
+        // Absensi Harian & Rekap Pribadi untuk seluruh 7 role (Level 1 s.d. Level 7)
+        ['label' => 'Absen Harian', 'route' => 'attendance.index', 'pattern' => 'attendance.index', 'icon' => 'check-circle', 'show' => true],
+        ['label' => 'Rekap Absen Saya', 'route' => 'attendance.history', 'pattern' => 'attendance.history', 'icon' => 'calendar', 'show' => true],
+
+        // Level 1-2: Magang & Karyawan
+        ['label' => 'Tugas Atasan', 'route' => 'tasks.index', 'pattern' => 'tasks.*', 'icon' => 'clipboard', 'show' => $user->isEmployee()],
         ['label' => 'Rekap Aktivitas', 'route' => 'activity.index', 'pattern' => 'activity.index', 'icon' => 'document', 'show' => $user->isEmployee()],
-        ['label' => 'Ajukan Cuti', 'route' => 'leaves.index', 'pattern' => 'leaves.*', 'icon' => 'calendar', 'show' => $user->isEmployee()],
 
-        // Admin / Project Manajer
+        // Level 1-5: Ajukan Cuti
+        ['label' => 'Ajukan Cuti', 'route' => 'leaves.index', 'pattern' => 'leaves.*', 'icon' => 'calendar', 'show' => $user->role->level() <= 5],
+
+        // Level 3-5: Supervisor, Manajer, General Manager
         ['label' => 'Beri Tugas', 'route' => 'admin.tasks.index', 'pattern' => 'admin.tasks.*', 'icon' => 'clipboard', 'show' => $user->isManager()],
-        ['label' => 'Beri Lembur', 'route' => 'admin.overtimes.index', 'pattern' => 'admin.overtimes.*', 'icon' => 'clock', 'show' => $user->isManager()],
-        ['label' => 'Verifikasi Cuti', 'route' => 'admin.leaves.index', 'pattern' => 'admin.leaves.*', 'icon' => 'check-circle', 'show' => $user->isManager()],
+        ['label' => 'Beri Lembur', 'route' => 'admin.overtimes.index', 'pattern' => 'admin.overtimes.*', 'icon' => 'clock', 'show' => $canApproveInitialLeave],
+        ['label' => 'Verifikasi Cuti', 'route' => 'admin.leaves.index', 'pattern' => 'admin.leaves.*', 'icon' => 'check-circle', 'show' => $canApproveInitialLeave],
 
-        // Boss (Super Admin)
+        // Level 6-7: Direksi & Owner
         ['label' => 'Persetujuan Cuti', 'route' => 'boss.leaves.index', 'pattern' => 'boss.leaves.*', 'icon' => 'check-circle', 'show' => $user->isBoss()],
         ['label' => 'Pantau Tugas', 'route' => 'boss.tasks.index', 'pattern' => 'boss.tasks.*', 'icon' => 'clipboard', 'show' => $user->isBoss()],
+        ['label' => 'Bidang & Jabatan', 'route' => 'boss.positions.index', 'pattern' => ['boss.positions.*', 'boss.divisions.*'], 'icon' => 'plus', 'show' => $user->isBoss()],
 
-        // Shared Management (Admin & Boss)
-        ['label' => 'Rekap Karyawan', 'route' => 'admin.recaps.index', 'pattern' => 'admin.recaps.*', 'icon' => 'document', 'show' => $user->isAdmin()],
-        ['label' => $user->isBoss() ? 'Akun & Jabatan' : 'Data Karyawan', 'route' => 'admin.employees.index', 'pattern' => 'admin.employees.*', 'icon' => 'users', 'show' => $user->isAdmin()],
+        // Shared Management (Level 3-7)
+        ['label' => 'Rekap Tim', 'route' => 'admin.recaps.index', 'pattern' => 'admin.recaps.*', 'icon' => 'document', 'show' => $user->isAdmin()],
+        ['label' => $user->isBoss() ? 'Data Akun & Jabatan' : 'Data Tim', 'route' => 'admin.employees.index', 'pattern' => 'admin.employees.*', 'icon' => 'users', 'show' => $user->isAdmin()],
     ])->where('show', true);
 @endphp
 
@@ -44,6 +49,7 @@
             <div class="min-w-0">
                 <p class="text-sm font-semibold text-white truncate">{{ $user->name }}</p>
                 <p class="text-xs text-slate-400 truncate">{{ $user->display_job }}</p>
+                <p class="text-[11px] text-indigo-300 truncate">{{ $user->role->label() }} &bull; {{ $user->division_name }}</p>
             </div>
         </div>
     </div>

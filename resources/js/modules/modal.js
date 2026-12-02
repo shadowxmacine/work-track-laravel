@@ -25,6 +25,11 @@ export function initModals() {
                 titleEl.textContent = trigger.dataset.modalTitle;
             }
 
+            const taskLabelEl = modal.querySelector('[data-task-label]');
+            if (taskLabelEl && trigger.dataset.taskLabel) {
+                taskLabelEl.textContent = trigger.dataset.taskLabel;
+            }
+
             if (trigger.dataset.modalFill) {
                 const payload = JSON.parse(trigger.dataset.modalFill);
                 Object.entries(payload).forEach(([key, value]) => {
@@ -53,11 +58,7 @@ export function initModals() {
                 if (passField) passField.required = !isEdit;
             }
 
-            const taskWrap = modal.querySelector('[data-task-complete-wrap]');
-            if (taskWrap) {
-                taskWrap.classList.toggle('hidden', trigger.dataset.hasTask !== '1');
-            }
-
+            modal.dispatchEvent(new CustomEvent('modal:opened'));
             modal.classList.add('is-open');
         });
     });

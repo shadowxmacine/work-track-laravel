@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Employee;
 
-use App\Enums\UserRole;
+use App\Http\Requests\Employee\Concerns\ValidatesDivisionPosition;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateEmployeeRequest extends FormRequest
 {
+    use ValidatesDivisionPosition;
+
     public function authorize(): bool
     {
         return $this->user()?->isSuperAdmin() ?? false;
@@ -22,9 +24,15 @@ class UpdateEmployeeRequest extends FormRequest
             'username' => ['required', 'string', 'max:100', 'alpha_dash', Rule::unique('users', 'username')->ignore($employeeId)],
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($employeeId)],
             'password' => ['nullable', 'string', 'min:6'],
-            'role' => ['required', Rule::enum(UserRole::class)],
-            'job_title' => ['required', 'string', 'max:100'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ...$this->divisionPositionRules(),
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'division_id.required' => 'Bidang divisi wajib dipilih untuk Manajer dan Karyawan.',
+            'job_position_id.required' => 'Jabatan pekerjaan wajib dipilih sesuai bidangnya.',
         ];
     }
 }

@@ -14,9 +14,16 @@ class OvertimeController extends Controller
 {
     public function index(Request $request): View
     {
+        $leader = $request->user();
         $employeeId = $request->integer('employee_id') ?: null;
 
-        $overtimes = Overtime::with(['user', 'assigner'])
+        $subordinates = User::subordinatesOf($leader)
+            ->with(['division', 'jobPosition'])
+            ->orderBy('name')
+            ->get();
+
+        $overtimes = Overtime::with(['user.jobPosition', 'assigner'])
+            ->whereIn('user_id', $subordinates->pluck('id'))
             ->when($employeeId, fn ($q) => $q->where('user_id', $employeeId))
             ->latest('overtime_date')
             ->latest('id')
@@ -24,7 +31,7 @@ class OvertimeController extends Controller
 
         return view('admin.overtimes.index', [
             'overtimes' => $overtimes,
-            'employees' => User::employees()->orderBy('name')->get(),
+            'employees' => $subordinates,
             'selectedEmployeeId' => $employeeId,
         ]);
     }
@@ -41,6 +48,7 @@ class OvertimeController extends Controller
 
     public function destroy(Overtime $overtime): RedirectResponse
     {
+        $this->authorizeEmployee($overtime->user);
         $overtime->delete();
 
         return back()->with('success', 'Data penugasan lembur dihapus.');

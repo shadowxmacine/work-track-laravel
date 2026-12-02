@@ -1,27 +1,39 @@
 <x-layouts.app title="Rekap Karyawan">
     <x-ui.page-header
-        title="Rekap Absensi, Lembur & Aktivitas"
+        :title="auth()->user()->isBoss() ? 'Rekap Karyawan Lintas Bidang' : 'Rekap Karyawan Bidang ' . auth()->user()->division_name"
         subtitle="Pilih karyawan untuk melihat histori detail atau mengunduh laporan Excel."
     />
 
     <x-ui.card>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <form method="GET" class="flex items-center gap-2 max-w-sm w-full">
+            <form method="GET" class="flex flex-wrap items-center gap-2 w-full">
                 <input
                     type="search"
                     name="q"
                     value="{{ $search }}"
                     placeholder="Cari nama, jabatan, atau username..."
-                    class="form-control"
+                    class="form-control max-w-xs"
                     data-table-search="recaps-table"
                 >
-                <button type="submit" class="btn btn-secondary">Cari</button>
+
+                @if ($divisions->isNotEmpty())
+                    <select name="division_id" class="form-control !w-auto min-w-52" data-auto-submit>
+                        <option value="">Semua Bidang Divisi</option>
+                        @foreach ($divisions as $div)
+                            <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                @if ($search || $selectedDivisionId)
+                    <a href="{{ route('admin.recaps.index') }}" class="btn btn-ghost btn-sm">Reset</a>
+                @endif
             </form>
-            <span class="text-xs text-slate-500">Menampilkan {{ $employees->count() }} karyawan</span>
+            <span class="text-xs text-slate-500 shrink-0">Menampilkan {{ $employees->count() }} karyawan</span>
         </div>
 
         @if ($employees->isEmpty())
-            <x-ui.empty-state title="Tidak ada data karyawan" description="Tambahkan akun karyawan terlebih dahulu di menu Data Akun." />
+            <x-ui.empty-state title="Tidak ada data karyawan" description="Tidak ditemukan karyawan pada bidang/pencarian yang dipilih." />
         @else
             <div class="table-container">
                 <table id="recaps-table" class="data-table">
@@ -29,6 +41,7 @@
                         <tr>
                             <th>No</th>
                             <th>Karyawan</th>
+                            <th>Bidang</th>
                             <th>Jabatan</th>
                             <th>Total Rekap</th>
                             <th class="text-right">Lihat Detail</th>
@@ -47,6 +60,7 @@
                                         </div>
                                     </div>
                                 </td>
+                                <td class="text-xs text-slate-600">{{ $employee->division_name }}</td>
                                 <td>{{ $employee->display_job }}</td>
                                 <td>
                                     <div class="flex flex-wrap gap-1.5">

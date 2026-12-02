@@ -1,6 +1,6 @@
-# Absensi Kerja — Sistem Absensi, Tugas, Cuti & Aktivitas Karyawan
+# Absensi Kerja — Sistem Absensi, Tugas, Cuti & Hierarki 7 Level PT/IT
 
-Aplikasi web manajemen absensi, penugasan kerja (*task*), aktivitas harian, pengajuan cuti berjenjang, dan penugasan lembur yang dibangun di atas **Laravel 13**, **Blade Components**, **Tailwind CSS v4**, dan **Modular ES6 JavaScript**.
+Aplikasi web manajemen absensi, penugasan kerja (*task*) per bidang divisi, aktivitas harian, pengajuan cuti berjenjang, dan struktur jenjang jabatan perusahaan (**Level 1–7 sesuai struktur PT & Divisi IT**) yang dibangun di atas **Laravel 13**, **Blade Components**, **Tailwind CSS v4**, dan **Modular ES6 JavaScript**.
 
 ---
 
@@ -13,65 +13,52 @@ Aplikasi web manajemen absensi, penugasan kerja (*task*), aktivitas harian, peng
 
 ---
 
-## Pembagian Role & Fitur Utama
+## Hierarki 7 Role Sistem (Level 1 s.d. Level 7)
 
-### 1. Karyawan (`karyawan`)
-- **Dashboard & Absensi Harian (`/absen`):** Jam real-time WIB, *Absen Masuk*, *Absen Keluar* beserta catatan progres, dan card **Total Jam Kerja Pada Hari Ini**.
-- **Tugas dari Manajer (`/tugas`):** Melihat daftar penugasan dari Project Manajer beserta prioritas, tenggat, dan histori aktivitas terhubung.
-- **Input & Rekap Aktivitas (`/aktivitas` & `/aktivitas/rekap`):**
-  - Aktivitas terhubung langsung dengan **Tugas dari Manajer**, status otomatis **`Dalam Proses`**.
-  - Di Rekap Aktivitas **tidak ada hapus**: hanya **Edit** (wajib mengisi **alasan perubahan**) dan tombol **Selesai** (wajib memberikan **bukti penyelesaian** teks & opsional lampiran file/foto).
-- **Pengajuan Cuti (`/cuti`):** Mengajukan cuti beserta lampiran opsional dan memantau status validasi Admin hingga persetujuan Boss.
-- *(Penugasan lembur sepenuhnya dikelola oleh Admin/Manajer; karyawan dapat melihat informasi lembur yang diberikan di dashboard secara read-only.)*
+Seluruh **7 role** memiliki akses **Absen Harian (`/absen`)** dan **Rekap Absen Saya (`/presensi`)**.
 
-### 2. Admin / Project Manajer (`admin`)
-- **Dashboard Manajer (`/dashboard`):** Tabel **Absensi Karyawan Hari Ini** (per hari ini) dengan tombol aksi langsung **Setujui** / **Tolak**.
-- **Beri & Pantau Tugas (`/admin/tasks`):** Membuat tugas untuk karyawan tertentu dan memantau progres aktivitas harian serta bukti selesai per tugas.
-- **Beri Jam Lembur (`/admin/overtimes`):** Memberikan penugasan lembur ke karyawan jika diperlukan.
-- **Verifikasi Cuti (`/admin/cuti`):** Memeriksa validitas pengajuan cuti; jika valid diteruskan ke **Boss**, jika tidak valid ditolak dengan catatan.
-- **Rekap Karyawan (`/rekap`):** Memantau absensi, lembur, aktivitas karyawan serta unduh laporan **Export Excel (`.xlsx`)**.
-
-### 3. Super Admin / Boss (`super-admin`)
-- **Dashboard Executive (`/dashboard`):** Monitoring ringkas kehadiran hari ini, progres tugas tim, dan antrean cuti yang menunggu keputusan Boss (read-only oversight).
-- **Cek & Persetujuan Izin Cuti (`/boss/cuti`):** Memeriksa seluruh pengajuan cuti dan memberikan persetujuan akhir (`Izinkan` / `Tolak`) untuk pengajuan yang sudah divalidasi Admin.
-- **Pantau Tugas (`/boss/tugas`) & Rekap Karyawan (`/rekap`):** Monitoring penuh secara read-only serta ekspor Excel.
-- **Kelola Akun, Foto & Jabatan (`/karyawan`):** Mengatur akun karyawan maupun admin, mengunggah **foto profil**, serta menentukan **nama jabatan** (contoh: *Project Manajer*, *Manajer Accounting*, *Fullstack Developer*).
+| Level | Role (`UserRole`) | Deskripsi & Hak Akses Utama |
+| :---: | :--- | :--- |
+| **1** | `magang` (**Magang / Intern**) | Absen harian, mengerjakan tugas dari atasan (pop-up progres harian & bukti selesai), rekap aktivitas, ajukan cuti. |
+| **2** | `karyawan` (**Karyawan / Pelaksana**) | Absen harian, mengerjakan tugas dari atasan (pop-up progres harian & bukti selesai), rekap aktivitas, ajukan cuti. |
+| **3** | `supervisor` (**Supervisor / Team Lead**) | Absen pribadi + ajukan cuti; membagi & memantau tugas serta verifikasi absen harian tim pelaksana (**Level 1–2**) dalam **divisinya sendiri**. |
+| **4** | `manajer` (**Manajer Divisi**) | Absen pribadi + ajukan cuti; mengelola penuh **1 divisinya** (beri tugas, beri jam lembur, verifikasi absen harian, verifikasi awal cuti, rekap tim). |
+| **5** | `general_manager` (**General Manager / VP**) | Absen pribadi + ajukan cuti (langsung ke Direksi/Owner); membawahi & mengelola tim **lintas divisi** (**Level 1–4**). |
+| **6** | `direksi` (**Direksi / C-Level**) | Absen pribadi; pengawasan seluruh divisi, persetujuan akhir cuti, kelola bidang & jabatan, serta manajemen akun **Level 1–5**. |
+| **7** | `owner` (**Owner / Dewan Komisaris**) | Absen pribadi; pengawasan tertinggi lintas perusahaan (termasuk kinerja Direksi), persetujuan akhir cuti, serta wewenang penuh mengangkat/memberhentikan **Direksi (Level 6)** maupun seluruh jajaran (**Level 1–7**). |
 
 ---
 
 ## Instalasi & Menjalankan Lokal
 
 ```bash
-# 1. Install dependensi PHP & JS
 composer install
 npm install
-
-# 2. Siapkan environment & symlink storage
 cp .env.example .env
 php artisan key:generate
 php artisan storage:link
-
-# 3. Pastikan database MySQL 'absensi_laravel' tersedia, lalu migrasi & seed
 php artisan migrate --seed
-
-# 4. Build asset Tailwind CSS & JS
 npm run build
-
-# 5. Jalankan server pengembangan
 php artisan serve
 ```
 
 ---
 
-## Akun Login Default (Hasil Seeder)
+## Akun Login Default (Hasil Seeder — Semua 7 Role)
 
 Seluruh akun menggunakan password: **`password`**
 
-| Role | Jabatan Default | Username | Akses Utama |
-| :--- | :--- | :--- | :--- |
-| **Super Admin (Boss)** | Direktur Utama | `superadmin` | Monitoring Sistem, Keputusan Akhir Cuti, Kelola Akun + Foto + Jabatan |
-| **Admin (Manajer)** | Project Manajer | `admin` | Verifikasi Absen Hari Ini, Beri & Pantau Tugas, Beri Lembur, Verifikasi Cuti |
-| **Karyawan** | Fullstack Developer | `karyawan` | Absen Harian, Tugas, Aktivitas (Edit ber-alasan & Selesai ber-bukti), Ajukan Cuti |
+| Level | Role | Bidang Divisi | Jabatan | Username |
+| :---: | :--- | :--- | :--- | :--- |
+| **7** | `owner` | Dewan Komisaris & Pemilik | Owner / Pemegang Saham | `owner` |
+| **6** | `direksi` | Direksi & Kepemimpinan (C-Level) | Direktur Utama (CEO) | `direksi` |
+| **5** | `general_manager` | HR & Operasional | General Manager (GM) / VP Operations | `gm` |
+| **4** | `manajer` | Engineering & Software Development | Engineering Manager | `manajer` |
+| **4** | `manajer` | Accounting & Keuangan | Manajer Accounting | `manajer_accounting` |
+| **3** | `supervisor` | Engineering & Software Development | Tech Lead | `supervisor` |
+| **2** | `karyawan` | Engineering & Software Development | Full-Stack Developer | `karyawan` |
+| **2** | `karyawan` | Accounting & Keuangan | Staff Accounting | `karyawan_accounting` |
+| **1** | `magang` | Engineering & Software Development | Intern / Trainee Developer | `magang` |
 
 ---
 
@@ -85,7 +72,5 @@ php artisan test
 ---
 
 ## Dokumentasi Lengkap
-
-Panduan lengkap perjalanan upgrade dari PHP Native ke Laravel 13, perubahan alur bisnis terbaru, cara penggunaan per role, serta penjelasan teknis tersedia di:
 
 - [docs/DOKUMENTASI_UPGRADE.md](docs/DOKUMENTASI_UPGRADE.md)

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\ActivityStatus;
 use App\Enums\AttendanceStatus;
 use App\Enums\LeaveStatus;
+use App\Enums\UserRole;
 use App\Models\Attendance;
 use App\Models\Leave;
 use App\Models\Task;
@@ -32,17 +33,27 @@ class RecapService
         ];
     }
 
-    public function managementSummary(): array
+    public function managementSummary(?User $viewer = null): array
     {
+        $subordinateIds = $viewer && ! $viewer->isBoss()
+            ? User::subordinatesOf($viewer)->pluck('id')
+            : null;
+
+        $scopeSub = fn ($query) => $subordinateIds !== null
+            ? $query->whereIn('user_id', $subordinateIds)
+            : $query;
+
         return [
-            'total_employees' => User::employees()->count(),
-            'today_present' => Attendance::whereDate('work_date', today())->count(),
-            'today_pending' => Attendance::whereDate('work_date', today())
-                ->where('clock_in_status', AttendanceStatus::Pending)
-                ->count(),
-            'active_tasks' => Task::where('status', ActivityStatus::Process)->count(),
-            'completed_tasks' => Task::where('status', ActivityStatus::Completed)->count(),
-            'pending_admin_leaves' => Leave::where('status', LeaveStatus::PendingAdmin)->count(),
+            'total_employees' => $subordinateIds !== null
+                ? $subordinateIds->count()
+                : User::whereNotIn('role', [UserRole::Owner->value, UserRole::Director->value])->count(),
+            'today_present' => $scopeSub(Attendance::whereDate('work_date', today()))->count(),
+            'today_pending' => $scopeSub(
+                Attendance::whereDate('work_date', today())->where('clock_in_status', AttendanceStatus::Pending)
+            )->count(),
+            'active_tasks' => $scopeSub(Task::where('status', ActivityStatus::Process))->count(),
+            'completed_tasks' => $scopeSub(Task::where('status', ActivityStatus::Completed))->count(),
+            'pending_admin_leaves' => $scopeSub(Leave::where('status', LeaveStatus::PendingAdmin))->count(),
             'pending_boss_leaves' => Leave::where('status', LeaveStatus::PendingBoss)->count(),
         ];
     }

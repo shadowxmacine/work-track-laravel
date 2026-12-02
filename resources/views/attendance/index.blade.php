@@ -40,23 +40,41 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <x-ui.stat-card label="Kehadiran Bulan Ini" :value="$summary['month_attendance_count'] . ' Hari'" icon="calendar" tone="indigo" />
         <x-ui.stat-card label="Total Jam Kerja Pada Hari Ini" :value="$summary['today_work_hours']" icon="clock" tone="emerald" />
-        <x-ui.stat-card label="Tugas Aktif dari Manajer" :value="$summary['ongoing_tasks'] . ' Tugas'" icon="clipboard" tone="amber" />
+        <x-ui.stat-card
+            :label="auth()->user()->isEmployee() ? 'Tugas Aktif dari Manajer' : 'Jabatan Aktif'"
+            :value="auth()->user()->isEmployee() ? ($summary['ongoing_tasks'] . ' Tugas') : auth()->user()->display_job"
+            icon="clipboard"
+            tone="amber"
+        />
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <a href="{{ route('tasks.index') }}" class="card p-5 hover:border-indigo-300 group">
-            <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Tugas dari Manajer</p>
-            <p class="text-sm text-slate-500 mt-1">Lihat daftar tugas yang diberikan Project Manajer dan laporkan progres harian.</p>
-        </a>
-        <a href="{{ route('activity.create') }}" class="card p-5 hover:border-indigo-300 group">
-            <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Catat Aktivitas</p>
-            <p class="text-sm text-slate-500 mt-1">Input progres harian sesuai tugas yang sedang berjalan (otomatis dalam proses).</p>
-        </a>
-        <a href="{{ route('leaves.index') }}" class="card p-5 hover:border-indigo-300 group">
-            <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Ajukan Cuti</p>
-            <p class="text-sm text-slate-500 mt-1">Kirim permohonan cuti dan pantau validasi Admin hingga persetujuan Boss.</p>
-        </a>
-    </div>
+    @if (auth()->user()->isEmployee())
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <a href="{{ route('tasks.index') }}" class="card p-5 hover:border-indigo-300 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Tugas dari Manajer</p>
+                <p class="text-sm text-slate-500 mt-1">Lihat tabel tugas aktif, catat progres harian, atau tandai selesai dengan bukti.</p>
+            </a>
+            <a href="{{ route('activity.index') }}" class="card p-5 hover:border-indigo-300 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Rekap Aktivitas</p>
+                <p class="text-sm text-slate-500 mt-1">Lihat histori progres harian serta tugas yang sudah tuntas.</p>
+            </a>
+            <a href="{{ route('leaves.index') }}" class="card p-5 hover:border-indigo-300 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Ajukan Cuti</p>
+                <p class="text-sm text-slate-500 mt-1">Kirim permohonan cuti dan pantau validasi Manajer hingga persetujuan Bos.</p>
+            </a>
+        </div>
+    @else
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <a href="{{ route('attendance.history') }}" class="card p-5 hover:border-indigo-300 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Rekap Absen Saya</p>
+                <p class="text-sm text-slate-500 mt-1">Lihat riwayat kehadiran pribadi, perbarui keterangan, dan ekspor Excel.</p>
+            </a>
+            <a href="{{ route('dashboard') }}" class="card p-5 hover:border-indigo-300 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Kembali ke Dashboard</p>
+                <p class="text-sm text-slate-500 mt-1">Pantau ringkasan tim, tugas, dan persetujuan cuti.</p>
+            </a>
+        </div>
+    @endif
 
     <x-ui.modal id="clockout-modal" title="Konfirmasi Absen Keluar">
         <form method="POST" action="{{ route('attendance.clock-out') }}" class="space-y-4">

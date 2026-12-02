@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AttendanceStatus;
 use App\Enums\UserRole;
 use App\Models\Attendance;
+use App\Models\Division;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,51 +14,50 @@ class AttendanceFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_employee_can_clock_in_clock_out_and_update_note(): void
+    public function test_all_seven_pdf_roles_can_clock_in_clock_out_and_update_note(): void
     {
-        $employee = User::factory()->create(['role' => UserRole::Employee]);
+        foreach (UserRole::cases() as $role) {
+            $user = User::factory()->create(['role' => $role]);
 
-        $this->actingAs($employee)
-            ->get(route('attendance.index'))
-            ->assertOk()
-            ->assertSee('Absen Masuk');
+            $this->actingAs($user)
+                ->get(route('attendance.index'))
+                ->assertOk()
+                ->assertSee('Absen Masuk');
 
-        $this->actingAs($employee)
-            ->post(route('attendance.clock-in'))
-            ->assertRedirect(route('attendance.index'));
+            $this->actingAs($user)
+                ->post(route('attendance.clock-in'))
+                ->assertRedirect(route('attendance.index'));
 
-        $this->assertDatabaseHas('attendances', [
-            'user_id' => $employee->id,
-            'clock_in_status' => AttendanceStatus::Pending->value,
-        ]);
+            $this->actingAs($user)
+                ->post(route('attendance.clock-in'))
+                ->assertSessionHasErrors('attendance');
 
-        // Duplicate clock-in same day is rejected
-        $this->actingAs($employee)
-            ->post(route('attendance.clock-in'))
-            ->assertSessionHasErrors('attendance');
+            $this->actingAs($user)
+                ->post(route('attendance.clock-out'), ['note' => 'Ringkasan '.$role->value])
+                ->assertRedirect(route('attendance.history'));
 
-        $this->actingAs($employee)
-            ->post(route('attendance.clock-out'), ['note' => 'Menyelesaikan modul login'])
-            ->assertRedirect(route('attendance.history'));
+            $attendance = Attendance::where('user_id', $user->id)->firstOrFail();
+            $this->assertNotNull($attendance->clock_out);
 
-        $attendance = Attendance::firstOrFail();
-        $this->assertNotNull($attendance->clock_out);
-        $this->assertSame('Menyelesaikan modul login', $attendance->note);
+            $this->actingAs($user)
+                ->patch(route('attendance.update-note', $attendance), ['note' => 'Revisi catatan'])
+                ->assertRedirect();
 
-        $this->actingAs($employee)
-            ->patch(route('attendance.update-note', $attendance), ['note' => 'Revisi progres harian'])
-            ->assertRedirect();
-
-        $this->assertSame('Revisi progres harian', $attendance->fresh()->note);
+            $this->assertSame('Revisi catatan', $attendance->fresh()->note);
+        }
     }
 
-    public function test_admin_can_verify_employee_attendance(): void
+    public function test_supervisor_and_manager_verify_only_subordinates_in_same_division(): void
     {
-        $admin = User::factory()->admin()->create();
-        $employee = User::factory()->create();
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $accDiv = Division::create(['name' => 'Accounting', 'slug' => 'accounting']);
 
-        $attendance = Attendance::create([
-            'user_id' => $employee->id,
+        $spv = User::factory()->supervisor()->inDivision($itDiv)->create();
+        $itEmp = User::factory()->inDivision($itDiv)->create();
+        $accEmp = User::factory()->inDivision($accDiv)->create();
+
+        $itAttendance = Attendance::create([
+            'user_id' => $itEmp->id,
             'work_date' => today(),
             'clock_in' => '08:00:00',
             'clock_in_status' => AttendanceStatus::Pending,
@@ -65,12 +65,21 @@ class AttendanceFlowTest extends TestCase
             'clock_out_status' => AttendanceStatus::Pending,
         ]);
 
-        $this->actingAs($admin)
-            ->patch(route('admin.recaps.verify', $attendance), ['status' => AttendanceStatus::Approved->value])
+        $accAttendance = Attendance::create([
+            'user_id' => $accEmp->id,
+            'work_date' => today(),
+            'clock_in' => '08:00:00',
+            'clock_in_status' => AttendanceStatus::Pending,
+        ]);
+
+        $this->actingAs($spv)
+            ->patch(route('admin.recaps.verify', $itAttendance), ['status' => AttendanceStatus::Approved->value])
             ->assertRedirect();
 
-        $fresh = $attendance->fresh();
-        $this->assertSame(AttendanceStatus::Approved, $fresh->clock_in_status);
-        $this->assertSame(AttendanceStatus::Approved, $fresh->clock_out_status);
+        $this->assertSame(AttendanceStatus::Approved, $itAttendance->fresh()->clock_in_status);
+
+        $this->actingAs($spv)
+            ->patch(route('admin.recaps.verify', $accAttendance), ['status' => AttendanceStatus::Approved->value])
+            ->assertForbidden();
     }
 }

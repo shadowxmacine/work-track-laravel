@@ -12,3 +12,11 @@ export function initTableFilter() {
         });
     });
 }
+
+export function initAutoSubmitFilters() {
+    document.querySelectorAll('[data-auto-submit]').forEach((control) => {
+        control.addEventListener('change', () => {
+            control.form?.submit();
+        });
+    });
+}

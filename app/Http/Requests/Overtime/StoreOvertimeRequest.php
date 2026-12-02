@@ -2,13 +2,15 @@
 
 namespace App\Http\Requests\Overtime;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class StoreOvertimeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isManager() ?? false;
+        return $this->user() && in_array($this->user()->role->value, ['manajer', 'general_manager'], true);
     }
 
     public function rules(): array
@@ -20,6 +22,23 @@ class StoreOvertimeRequest extends FormRequest
             'ended_at' => ['required', 'date_format:H:i'],
             'agenda' => ['required', 'string', 'max:255'],
             'official_note' => ['required', 'string', 'max:2000'],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $target = User::find($this->integer('user_id'));
+                $leader = $this->user();
+                if (! $target || ! $leader) {
+                    return;
+                }
+
+                if ($target->id === $leader->id || ! $leader->canViewEmployee($target)) {
+                    $validator->errors()->add('user_id', 'Karyawan harus berada di bawah wewenang bidang divisi Anda.');
+                }
+            },
         ];
     }
 

@@ -1,20 +1,23 @@
 @use('App\Enums\UserRole')
 
-<x-layouts.app :title="auth()->user()->isSuperAdmin() ? 'Kelola Akun, Foto & Jabatan' : 'Data Karyawan'">
+<x-layouts.app :title="auth()->user()->isBoss() ? 'Data Akun & Jabatan' : 'Data Tim'">
     <x-ui.page-header
-        :title="auth()->user()->isSuperAdmin() ? 'Kelola Akun, Foto & Jabatan' : 'Daftar Karyawan'"
-        :subtitle="auth()->user()->isSuperAdmin() ? 'Atur akun login, foto profil, role akses, dan nama jabatan sesuai posisi kerja.' : 'Daftar akun karyawan aktif beserta nama jabatan masing-masing.'"
+        :title="auth()->user()->isBoss() ? 'Data Akun, Struktur Role &amp; Jabatan' : 'Anggota Tim (' . auth()->user()->division_name . ')'"
+        :subtitle="auth()->user()->isBoss() ? 'Filter berdasarkan level role (Level 1–7), bidang divisi, atau jabatan. Direksi dapat mengelola Level 1–5; Owner berwenang penuh hingga Direksi.' : 'Daftar anggota tim yang berada di bawah wewenang Anda.'"
     >
         <x-slot:actions>
-            @if (auth()->user()->isSuperAdmin())
+            @if (auth()->user()->isBoss())
+                <a href="{{ route('boss.positions.index') }}" class="btn btn-secondary">
+                    Kelola Bidang &amp; Jabatan
+                </a>
                 <button
                     type="button"
                     class="btn btn-primary"
                     data-modal-open="employee-modal"
-                    data-modal-title="Tambah Akun & Jabatan Baru"
+                    data-modal-title="Tambah Akun Baru"
                     data-modal-action="{{ route('admin.employees.store') }}"
                     data-modal-method="POST"
-                    data-modal-fill="{{ json_encode(['name' => '', 'username' => '', 'email' => '', 'role' => 'karyawan', 'job_title' => '', 'password' => '', 'avatar' => '']) }}"
+                    data-modal-fill="{{ json_encode(['name' => '', 'username' => '', 'email' => '', 'role' => 'karyawan', 'division_id' => '', 'job_position_id' => '', 'password' => '', 'avatar' => '']) }}"
                 >
                     <x-ui.icon name="plus" class="w-4 h-4" />
                     Tambah Akun
@@ -24,23 +27,61 @@
     </x-ui.page-header>
 
     <x-ui.card>
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <form method="GET" class="flex items-center gap-2 max-w-sm w-full">
+        @if (auth()->user()->isBoss())
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
                 <input
                     type="search"
                     name="q"
                     value="{{ $search }}"
-                    placeholder="Cari nama, jabatan, atau username..."
+                    placeholder="Cari nama / username..."
                     class="form-control"
                     data-table-search="employees-table"
                 >
-                <button type="submit" class="btn btn-secondary">Cari</button>
+
+                <select name="role" class="form-control" data-auto-submit>
+                    <option value="">Semua Role (Level 1–7)</option>
+                    @foreach (UserRole::options() as $val => $label)
+                        <option value="{{ $val }}" @selected($selectedRole === $val)>{{ $label }}</option>
+                    @endforeach
+                </select>
+
+                <select name="division_id" class="form-control" data-auto-submit>
+                    <option value="">Semua Bidang Divisi</option>
+                    @foreach ($divisions as $div)
+                        <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+                    @endforeach
+                </select>
+
+                <select name="job_position_id" class="form-control" data-auto-submit>
+                    <option value="">Semua Jabatan</option>
+                    @foreach ($jobPositions as $pos)
+                        <option value="{{ $pos->id }}" @selected((int) $selectedPositionId === (int) $pos->id)>
+                            {{ $pos->name }} ({{ $pos->role->label() }})
+                        </option>
+                    @endforeach
+                </select>
+
+                <div class="flex items-center gap-2">
+                    @if ($search || $selectedRole || $selectedDivisionId || $selectedPositionId)
+                        <a href="{{ route('admin.employees.index') }}" class="btn btn-secondary w-full">Reset Filter</a>
+                    @endif
+                </div>
             </form>
-            <span class="text-xs text-slate-500">Total: {{ $employees->count() }} akun</span>
-        </div>
+        @else
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <input
+                    type="search"
+                    value="{{ $search }}"
+                    placeholder="Cari nama, jabatan, atau username..."
+                    class="form-control max-w-sm"
+                    data-table-search="employees-table"
+                >
+                <span class="text-xs text-slate-500">Total: {{ $employees->count() }} anggota tim</span>
+            </div>
+        @endif
 
         @if ($employees->isEmpty())
-            <x-ui.empty-state title="Tidak ada data akun" description="Coba ubah kata kunci pencarian atau tambah akun baru." />
+            <x-ui.empty-state title="Tidak ada data akun" description="Coba ubah filter atau tambah akun baru." />
         @else
             <div class="table-container">
                 <table id="employees-table" class="data-table">
@@ -48,11 +89,12 @@
                         <tr>
                             <th>No</th>
                             <th>Profil</th>
-                            <th>Jabatan</th>
-                            <th>Role Sistem</th>
+                            <th>Bidang / Divisi</th>
+                            <th>Jabatan &amp; Level</th>
+                            <th>Role</th>
                             <th>Username</th>
                             <th>Email</th>
-                            @if (auth()->user()->isSuperAdmin())
+                            @if (auth()->user()->isBoss())
                                 <th class="text-right">Aksi</th>
                             @endif
                         </tr>
@@ -67,7 +109,13 @@
                                         <span class="font-medium text-slate-900">{{ $employee->name }}</span>
                                     </div>
                                 </td>
-                                <td class="font-medium text-slate-800">{{ $employee->display_job }}</td>
+                                <td class="text-slate-700">{{ $employee->division_name }}</td>
+                                <td>
+                                    <p class="font-medium text-slate-800">{{ $employee->display_job }}</p>
+                                    @if ($employee->level_label)
+                                        <p class="text-[11px] text-slate-500">{{ $employee->level_label }}</p>
+                                    @endif
+                                </td>
                                 <td>
                                     <x-ui.badge :tone="$employee->role->badgeTone()">
                                         {{ $employee->role->label() }}
@@ -75,39 +123,44 @@
                                 </td>
                                 <td>{{ $employee->username }}</td>
                                 <td>{{ $employee->email }}</td>
-                                @if (auth()->user()->isSuperAdmin())
+                                @if (auth()->user()->isBoss())
                                     <td class="text-right whitespace-nowrap">
-                                        <div class="inline-flex items-center gap-1.5">
-                                            <button
-                                                type="button"
-                                                class="btn btn-success btn-sm"
-                                                title="Ubah Akun, Foto & Jabatan"
-                                                data-modal-open="employee-modal"
-                                                data-modal-title="Ubah Akun, Foto & Jabatan"
-                                                data-modal-action="{{ route('admin.employees.update', $employee) }}"
-                                                data-modal-method="PUT"
-                                                data-modal-fill="{{ json_encode([
-                                                    'name' => $employee->name,
-                                                    'username' => $employee->username,
-                                                    'email' => $employee->email,
-                                                    'role' => $employee->role->value,
-                                                    'job_title' => $employee->job_title ?? $employee->role->label(),
-                                                    'password' => '',
-                                                    'avatar' => '',
-                                                ]) }}"
-                                            >
-                                                <x-ui.icon name="pencil" class="w-4 h-4" />
-                                            </button>
+                                        @if (auth()->user()->role->canManageRole($employee->role))
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-success btn-sm"
+                                                    title="Ubah Akun, Foto & Jabatan"
+                                                    data-modal-open="employee-modal"
+                                                    data-modal-title="Ubah Akun, Foto & Jabatan"
+                                                    data-modal-action="{{ route('admin.employees.update', $employee) }}"
+                                                    data-modal-method="PUT"
+                                                    data-modal-fill="{{ json_encode([
+                                                        'name' => $employee->name,
+                                                        'username' => $employee->username,
+                                                        'email' => $employee->email,
+                                                        'role' => $employee->role->value,
+                                                        'division_id' => $employee->division_id ?? '',
+                                                        'job_position_id' => $employee->job_position_id ?? '',
+                                                        'password' => '',
+                                                        'avatar' => '',
+                                                    ]) }}"
+                                                >
+                                                    <x-ui.icon name="pencil" class="w-4 h-4" />
+                                                </button>
 
-                                            @if (auth()->id() !== $employee->id)
-                                                <form method="POST" action="{{ route('admin.employees.destroy', $employee) }}" data-confirm="Yakin ingin menghapus akun {{ $employee->name }}?">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus Akun">
-                                                        <x-ui.icon name="trash" class="w-4 h-4" />
-                                                    </button>
-                                                </form>
-                                            @endif
-                                        </div>
+                                                @if (auth()->id() !== $employee->id)
+                                                    <form method="POST" action="{{ route('admin.employees.destroy', $employee) }}" data-confirm="Yakin ingin menghapus akun {{ $employee->name }}?">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="btn btn-danger btn-sm" title="Hapus Akun">
+                                                            <x-ui.icon name="trash" class="w-4 h-4" />
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <span class="text-xs text-slate-400">Terbatas</span>
+                                        @endif
                                     </td>
                                 @endif
                             </tr>
@@ -118,9 +171,9 @@
         @endif
     </x-ui.card>
 
-    @if (auth()->user()->isSuperAdmin())
+    @if (auth()->user()->isBoss())
         <x-ui.modal id="employee-modal" title="Kelola Akun">
-            <form method="POST" action="{{ route('admin.employees.store') }}" enctype="multipart/form-data" class="space-y-4">
+            <form method="POST" action="{{ route('admin.employees.store') }}" enctype="multipart/form-data" class="space-y-4" data-position-cascade>
                 @csrf
                 <input type="hidden" name="_method" value="POST">
 
@@ -129,10 +182,40 @@
                     <x-form.field name="username" label="Username" required />
                     <x-form.field name="email" label="Email" type="email" required />
                 </div>
+
+                <x-form.field
+                    name="role"
+                    label="Role Akses"
+                    type="select"
+                    :options="$manageableRoles"
+                    data-role-select
+                    required
+                />
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <x-form.field name="role" label="Role Akses" type="select" :options="UserRole::options()" required />
-                    <x-form.field name="job_title" label="Nama Jabatan" placeholder="Misal: Project Manajer / Manajer Accounting" required />
+                    <div class="form-group">
+                        <label for="division_id" class="form-label">Bidang / Divisi</label>
+                        <select id="division_id" name="division_id" class="form-control" data-division-select required>
+                            <option value="">-- Pilih Bidang Terlebih Dahulu --</option>
+                            @foreach ($divisions as $div)
+                                <option value="{{ $div->id }}">{{ $div->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="job_position_id" class="form-label">Jabatan Pekerjaan</label>
+                        <select id="job_position_id" name="job_position_id" class="form-control" data-position-select disabled required>
+                            <option value="">-- Pilih Jabatan --</option>
+                            @foreach ($jobPositions as $pos)
+                                <option value="{{ $pos->id }}" data-role="{{ $pos->role->value }}" data-division="{{ $pos->division_id }}">
+                                    {{ $pos->name }} ({{ $pos->career_level?->shortLabel() }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
+
                 <x-form.field name="avatar" label="Foto Profil Akun (Opsional)" type="file" accept=".jpg,.jpeg,.png,.webp" />
                 <x-form.field
                     name="password"
