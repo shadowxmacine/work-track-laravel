@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\LeaveStatus;
 use App\Http\Requests\Leave\StoreLeaveRequest;
 use App\Services\LeaveService;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +28,16 @@ class LeaveController extends Controller
 
     public function store(StoreLeaveRequest $request): RedirectResponse
     {
-        $this->leaves->submit(
+        $leave = $this->leaves->submit(
             $request->user(),
             $request->validated(),
             $request->file('attachment')
         );
 
-        return to_route('leaves.index')->with('success', 'Pengajuan cuti berhasil dikirim dan menunggu pengecekan Admin.');
+        $message = $leave->status === LeaveStatus::PendingBoss
+            ? 'Pengajuan cuti berhasil dikirim dan langsung menunggu persetujuan Direksi / Owner.'
+            : 'Pengajuan cuti berhasil dikirim dan menunggu pengecekan Admin.';
+
+        return to_route('leaves.index')->with('success', $message);
     }
 }

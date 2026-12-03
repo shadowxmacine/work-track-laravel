@@ -7,7 +7,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="auth-shell">
-    <main class="w-full max-w-md">
+    <main class="w-full max-w-4xl page-enter">
         {{ $slot }}
     </main>
 </body>

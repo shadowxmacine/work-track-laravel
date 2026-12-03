@@ -52,23 +52,24 @@
                                         <p class="text-emerald-700 font-medium">Bukti: {{ $item->completion_proof }}</p>
                                     @endif
                                     @if ($item->proof_file_url)
-                                        <a href="{{ $item->proof_file_url }}" target="_blank" class="text-indigo-600 hover:underline inline-block">Lihat Lampiran Bukti</a>
+                                        <x-ui.file-button :url="$item->proof_file_url" :path="$item->proof_file" label="Lihat Lampiran Bukti" title="Bukti Penyelesaian Tugas" />
                                     @endif
                                     @if ($item->edit_reason)
                                         <p class="text-amber-700">Alasan Edit: {{ $item->edit_reason }}</p>
                                     @endif
-                                    @if (! $item->completion_proof && ! $item->edit_reason)
+                                    @if (! $item->completion_proof && ! $item->proof_file_url && ! $item->edit_reason)
                                         <span class="text-slate-400">-</span>
                                     @endif
                                 </td>
                                 @unless ($isAdminView)
                                     <td class="text-right whitespace-nowrap">
                                         @if ($locked)
-                                            <x-ui.badge tone="neutral">Tuntas</x-ui.badge>
+                                            <x-ui.badge tone="neutral" data-tooltip="Tugas sudah tuntas dan terkunci permanen">Tuntas</x-ui.badge>
                                         @else
                                             <button
                                                 type="button"
                                                 class="btn btn-secondary btn-sm"
+                                                data-tooltip="Ubah progres dengan mencantumkan alasan perubahan"
                                                 data-modal-open="edit-activity-modal"
                                                 data-modal-action="{{ route('activity.update', $item) }}"
                                                 data-modal-fill="{{ json_encode(['title' => $item->title, 'detail' => $item->detail, 'edit_reason' => '']) }}"
@@ -86,7 +87,16 @@
             </div>
         </x-ui.card>
     @empty
-        <x-ui.empty-state title="Belum ada catatan aktivitas" description="Catat progres atau selesaikan tugas di halaman Tugas Manajer untuk melihat riwayatnya di sini." />
+        <x-ui.empty-state
+            title="Belum ada catatan aktivitas"
+            description="Catat progres atau selesaikan tugas di halaman Tugas Atasan untuk melihat riwayatnya di sini."
+            guide-title="Rekap Aktivitas &amp; Tugas Tuntas"
+            guide="Setiap progres harian yang Anda catat dan tugas yang Anda tandai Selesai tersimpan per bulan di halaman ini. Aktivitas yang sudah Tuntas otomatis terkunci dan dapat diekspor ke Excel."
+        >
+            @unless ($isAdminView)
+                <a href="{{ route('tasks.index') }}" class="btn btn-primary btn-sm">Buka Tugas Atasan</a>
+            @endunless
+        </x-ui.empty-state>
     @endforelse
 
     @unless ($isAdminView)

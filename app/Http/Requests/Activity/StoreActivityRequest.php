@@ -8,7 +8,7 @@ class StoreActivityRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isEmployee() ?? false;
+        return ($this->user()?->role->level() ?? 99) <= 4;
     }
 
     public function rules(): array

@@ -4,7 +4,7 @@
 <x-layouts.app title="Kelola Bidang & Jabatan">
     <x-ui.page-header
         title="Kelola Bidang Divisi &amp; Jabatan"
-        subtitle="Kelola daftar bidang divisi beserta jenjang jabatan (Level 1–7) untuk Bos, Manajer, dan Karyawan."
+        subtitle="Kelola daftar bidang divisi beserta jenjang jabatan (Level 1–7) untuk seluruh struktur organisasi."
     >
         <x-slot:actions>
             <button type="button" class="btn btn-secondary" data-modal-open="create-division-modal">
@@ -20,26 +20,35 @@
     </x-ui.page-header>
 
     <x-ui.card>
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <form method="GET" class="flex items-center gap-2.5">
-                <select name="division_id" class="form-control !w-auto min-w-64" data-auto-submit>
-                    <option value="">Semua Bidang / Divisi</option>
-                    @foreach ($divisions as $div)
-                        <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
-                    @endforeach
-                </select>
-                @if ($selectedDivisionId)
-                    <a href="{{ route('boss.positions.index') }}" class="btn btn-ghost btn-sm">Reset</a>
-                @endif
-            </form>
-            <span class="text-xs text-slate-500">Total: {{ $positions->count() }} jabatan pada {{ $divisions->count() }} divisi</span>
-        </div>
+        <form method="GET" class="filter-bar justify-between">
+            <x-ui.search-input placeholder="Cari nama jabatan, divisi, atau level..." class="max-w-sm" data-table-search="positions-table" />
+
+            <select name="division_id" class="form-control !w-auto min-w-60" data-auto-submit>
+                <option value="">Semua Bidang / Divisi</option>
+                @foreach ($divisions as $div)
+                    <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+                @endforeach
+            </select>
+
+            @if ($selectedDivisionId)
+                <a href="{{ route('boss.positions.index') }}" class="btn btn-secondary btn-sm">Reset</a>
+            @endif
+
+            <span class="text-xs font-medium text-slate-500 ml-auto">Total: {{ $positions->count() }} jabatan pada {{ $divisions->count() }} divisi</span>
+        </form>
 
         @if ($positions->isEmpty())
-            <x-ui.empty-state title="Belum ada jabatan" description="Klik tombol Tambah Jabatan untuk membuat jabatan baru pada divisi yang dipilih." />
+            <x-ui.empty-state
+                title="Belum ada jabatan"
+                description="Klik tombol Tambah Jabatan untuk membuat jabatan baru pada divisi yang dipilih."
+                guide-title="Struktur Bidang Divisi &amp; Jenjang Jabatan"
+                guide="Tambahkan divisi terlebih dahulu bila diperlukan, lalu klik Tambah Jabatan. Pilihan Role dan Jenjang Level 1–7 akan aktif setelah Anda memilih Bidang / Divisi tujuan."
+            >
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="create-position-modal">Tambah Jabatan</button>
+            </x-ui.empty-state>
         @else
             <div class="table-container">
-                <table class="data-table">
+                <table id="positions-table" class="data-table">
                     <thead>
                         <tr>
                             <th>No</th>

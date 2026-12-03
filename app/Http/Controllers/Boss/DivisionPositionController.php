@@ -24,7 +24,7 @@ class DivisionPositionController extends Controller
             ->withCount('users')
             ->when($divisionId, fn ($q) => $q->where('division_id', $divisionId))
             ->orderBy('division_id')
-            ->orderBy('role')
+            ->orderBy('career_level')
             ->orderBy('name')
             ->get();
 
@@ -38,10 +38,18 @@ class DivisionPositionController extends Controller
     public function storeDivision(StoreDivisionRequest $request): RedirectResponse
     {
         $data = $request->validated();
+        $baseSlug = Str::slug($data['name']) ?: 'divisi';
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while (Division::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$suffix}";
+            $suffix++;
+        }
 
         Division::create([
             'name' => $data['name'],
-            'slug' => Str::slug($data['name']),
+            'slug' => $slug,
             'description' => $data['description'] ?? null,
         ]);
 

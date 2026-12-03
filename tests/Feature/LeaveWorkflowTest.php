@@ -95,4 +95,27 @@ class LeaveWorkflowTest extends TestCase
 
         $this->assertSame(LeaveStatus::RejectedAdmin, $leave->fresh()->status);
     }
+
+    public function test_general_manager_leave_skips_admin_and_goes_to_boss_approval(): void
+    {
+        $gm = User::factory()->generalManager()->create();
+        $direksi = User::factory()->boss()->create();
+
+        $this->actingAs($gm)
+            ->post(route('leaves.store'), [
+                'leave_type' => LeaveType::Annual->value,
+                'start_date' => '2026-12-15',
+                'end_date' => '2026-12-16',
+                'reason' => 'Keperluan keluarga di luar kota.',
+            ])
+            ->assertRedirect(route('leaves.index'));
+
+        $leave = Leave::where('user_id', $gm->id)->firstOrFail();
+        $this->assertSame(LeaveStatus::PendingBoss, $leave->status);
+
+        $this->actingAs($direksi)
+            ->get(route('boss.leaves.index'))
+            ->assertOk()
+            ->assertSee('Langsung ke Direksi / Owner (Level 5)');
+    }
 }

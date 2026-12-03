@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'user_id',
@@ -55,7 +54,9 @@ class Leave extends Model
 
     protected function attachmentUrl(): Attribute
     {
-        return Attribute::get(fn () => $this->attachment ? Storage::url($this->attachment) : null);
+        return Attribute::get(fn () => ($this->exists && $this->attachment)
+            ? route('files.leave-attachment', $this)
+            : null);
     }
 
     protected function dateRange(): Attribute

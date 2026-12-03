@@ -35,7 +35,7 @@
             rows="{{ $rows }}"
             placeholder="{{ $placeholder }}"
             @required($required)
-            {{ $attributes->class([$controlClass]) }}
+            {{ $attributes->except('data-password-hint')->class([$controlClass]) }}
         >{{ $resolved }}</textarea>
     @elseif ($type === 'select')
         <select id="{{ $id }}" name="{{ $name }}" @required($required) {{ $attributes->class([$controlClass]) }}>
@@ -53,7 +53,7 @@
             type="file"
             @if ($accept) accept="{{ $accept }}" @endif
             @required($required)
-            {{ $attributes->class([$controlClass]) }}
+            {{ $attributes->except('data-password-hint')->class([$controlClass]) }}
         >
     @else
         <input
@@ -63,7 +63,7 @@
             value="{{ $type === 'password' ? '' : $resolved }}"
             placeholder="{{ $placeholder }}"
             @required($required)
-            {{ $attributes->class([$controlClass]) }}
+            {{ $attributes->except('data-password-hint')->class([$controlClass]) }}
         >
     @endif
 

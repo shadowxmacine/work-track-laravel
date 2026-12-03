@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['name', 'username', 'email', 'password', 'role', 'division_id', 'job_position_id', 'job_title', 'avatar'])]
 #[Hidden(['password', 'remember_token'])]
@@ -88,7 +87,9 @@ class User extends Authenticatable
 
     protected function avatarUrl(): Attribute
     {
-        return Attribute::get(fn () => $this->avatar ? Storage::url($this->avatar) : null);
+        return Attribute::get(fn () => ($this->exists && $this->avatar)
+            ? route('files.avatar', $this)
+            : null);
     }
 
     public function isOwner(): bool

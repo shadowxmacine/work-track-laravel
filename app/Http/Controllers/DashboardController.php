@@ -54,6 +54,12 @@ class DashboardController extends Controller
                     ->latest()
                     ->limit(5)
                     ->get(),
+                'assignedTasks' => $user->tasks()
+                    ->with('assigner')
+                    ->where('status', ActivityStatus::Process)
+                    ->latest()
+                    ->limit(4)
+                    ->get(),
             ]);
         }
 

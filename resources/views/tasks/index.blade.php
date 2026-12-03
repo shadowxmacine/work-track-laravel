@@ -12,8 +12,12 @@
         @if ($tasks->isEmpty())
             <x-ui.empty-state
                 title="Tidak ada tugas aktif"
-                description="Semua tugas Anda telah selesai (tersimpan di Rekap Aktivitas) atau belum ada penugasan baru dari Manajer."
-            />
+                description="Semua tugas Anda telah selesai (tersimpan di Rekap Aktivitas) atau belum ada penugasan baru dari atasan."
+                guide-title="Cara Kerja Tugas &amp; Progres Harian"
+                guide="1) Tugas aktif dari atasan tampil di tabel ini. 2) Klik Catat Progres untuk mencatat kemajuan harian hari ini via pop-up. 3) Klik Selesai beserta bukti jika pekerjaan tuntas — tugas otomatis pindah &amp; terkunci di Rekap Aktivitas."
+            >
+                <a href="{{ route('activity.index') }}" class="btn btn-secondary btn-sm">Lihat Rekap Aktivitas</a>
+            </x-ui.empty-state>
         @else
             <div class="table-container">
                 <table class="data-table">
@@ -30,13 +34,26 @@
                     </thead>
                     <tbody>
                         @foreach ($tasks as $task)
+                            @php
+                                $progressCount = $task->activities->count();
+                                $barWidth = match (true) {
+                                    $progressCount >= 4 => 'w-full',
+                                    $progressCount === 3 => 'w-3/4',
+                                    $progressCount === 2 => 'w-1/2',
+                                    $progressCount === 1 => 'w-1/4',
+                                    default => 'w-0',
+                                };
+                                $latestNote = $progressCount > 0
+                                    ? 'Progres terakhir (' . $task->activities->first()->formatted_logged_date . '): ' . $task->activities->first()->title
+                                    : 'Belum ada progres harian tercatat pada tugas ini.';
+                            @endphp
                             <tr>
                                 <td>{{ $loop->iteration }}</td>
-                                <td class="max-w-sm space-y-1">
+                                <td class="max-w-sm space-y-1.5">
                                     <p class="font-semibold text-slate-900">{{ $task->title }}</p>
                                     <p class="text-xs text-slate-600">{{ $task->description }}</p>
                                     @if ($task->attachment_url)
-                                        <a href="{{ $task->attachment_url }}" target="_blank" class="text-xs text-indigo-600 hover:underline inline-block">Lihat Foto Referensi Tugas</a>
+                                        <x-ui.file-button :url="$task->attachment_url" :path="$task->attachment" label="Lihat Foto Referensi Tugas" title="Foto Referensi Tugas" />
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap">
@@ -46,22 +63,33 @@
                                 <td>
                                     <x-ui.badge :tone="$task->priority->badgeTone()">{{ $task->priority->value }}</x-ui.badge>
                                 </td>
-                                <td class="whitespace-nowrap text-xs text-slate-600">{{ $task->formatted_range }}</td>
+                                <td class="whitespace-nowrap text-xs text-slate-600" data-tooltip="Rentang pengerjaan {{ $task->formatted_range }}">
+                                    <p>{{ $task->formatted_range }}</p>
+                                    <p @class(['text-[11px]', 'text-rose-600 font-semibold' => $task->due_date->isPast(), 'text-slate-400' => ! $task->due_date->isPast()])>
+                                        Deadline: {{ $task->due_date->format('d M Y') }}
+                                    </p>
+                                </td>
                                 <td class="max-w-xs">
-                                    @if ($task->activities->isEmpty())
-                                        <span class="text-xs text-slate-400 italic">Belum ada catatan</span>
-                                    @else
-                                        <div class="space-y-1">
-                                            <x-ui.badge tone="info">{{ $task->activities->count() }} Progres</x-ui.badge>
-                                            <p class="text-xs text-slate-600 truncate">Terakhir: {{ $task->activities->first()->title }}</p>
+                                    <div class="space-y-1.5" data-tooltip="{{ $latestNote }}">
+                                        <div class="flex items-center gap-2">
+                                            <x-ui.badge :tone="$progressCount > 0 ? 'info' : 'neutral'">{{ $progressCount }} Progres</x-ui.badge>
+                                            <div class="progress-track">
+                                                <div class="progress-fill {{ $barWidth }}"></div>
+                                            </div>
                                         </div>
-                                    @endif
+                                        @if ($progressCount > 0)
+                                            <p class="text-xs text-slate-600 truncate">Terakhir: {{ $task->activities->first()->title }}</p>
+                                        @else
+                                            <span class="text-xs text-slate-400 italic">Belum ada catatan</span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5">
                                         <button
                                             type="button"
                                             class="btn btn-primary btn-sm"
+                                            data-tooltip="Tambah catatan progres kerja hari ini"
                                             data-modal-open="progress-modal"
                                             data-task-label="{{ $task->title }}"
                                             data-modal-fill="{{ json_encode([

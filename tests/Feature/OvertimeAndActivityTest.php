@@ -154,5 +154,65 @@ class OvertimeAndActivityTest extends TestCase
                 'edit_reason' => 'Alasan edit setelah tuntas',
             ])
             ->assertForbidden();
+
+        // Proof file & attachment routes serve inline files with proper authorization and in-page modal buttons
+        $this->actingAs($dev)
+            ->get(route('activity.index'))
+            ->assertOk()
+            ->assertSee('data-file-preview')
+            ->assertSee(route('files.activity-proof', $activity->fresh()), false);
+
+        $this->actingAs($dev)
+            ->get(route('files.activity-proof', $activity->fresh()))
+            ->assertOk()
+            ->assertHeader('content-disposition', 'inline; filename="'.basename($activity->fresh()->proof_file).'"');
+
+        $this->actingAs($pm)
+            ->get(route('files.task-proof', $task->fresh()).'?download=1')
+            ->assertOk();
+
+        $otherMgr = User::factory()->manager()->create();
+        $this->actingAs($otherMgr)
+            ->get(route('files.activity-proof', $activity->fresh()))
+            ->assertForbidden();
+    }
+
+    public function test_supervisor_and_manager_can_view_and_complete_tasks_assigned_by_superiors(): void
+    {
+        Storage::fake('public');
+        $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
+        $gm = User::factory()->generalManager()->create();
+        $pm = User::factory()->manager()->inDivision($itDiv)->create();
+
+        $this->actingAs($gm)
+            ->post(route('admin.tasks.store'), [
+                'user_id' => $pm->id,
+                'title' => 'Audit Infrastruktur Q4',
+                'description' => 'Susun evaluasi kapasitas server.',
+                'priority' => TaskPriority::High->value,
+                'start_date' => '2026-12-01',
+                'due_date' => '2026-12-10',
+            ])
+            ->assertRedirect();
+
+        $task = Task::where('user_id', $pm->id)->firstOrFail();
+
+        $this->actingAs($pm)
+            ->get(route('tasks.index'))
+            ->assertOk()
+            ->assertSee('Audit Infrastruktur Q4');
+
+        $this->actingAs($pm)
+            ->patch(route('tasks.complete', $task), [
+                'completion_proof' => 'Dokumen audit telah difinalisasi.',
+                'proof_file' => UploadedFile::fake()->image('audit.png'),
+            ])
+            ->assertRedirect(route('tasks.index'));
+
+        $this->assertSame(ActivityStatus::Completed, $task->fresh()->status);
+        $this->actingAs($pm)
+            ->get(route('activity.index'))
+            ->assertOk()
+            ->assertSee('Audit Infrastruktur Q4');
     }
 }

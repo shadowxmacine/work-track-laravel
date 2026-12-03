@@ -50,26 +50,26 @@
 
     @if (auth()->user()->isEmployee())
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <a href="{{ route('tasks.index') }}" class="card p-5 hover:border-indigo-300 group">
-                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Tugas dari Manajer</p>
+            <a href="{{ route('tasks.index') }}" class="card-interactive p-5 group">
+                <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Tugas dari Atasan</p>
                 <p class="text-sm text-slate-500 mt-1">Lihat tabel tugas aktif, catat progres harian, atau tandai selesai dengan bukti.</p>
             </a>
-            <a href="{{ route('activity.index') }}" class="card p-5 hover:border-indigo-300 group">
+            <a href="{{ route('activity.index') }}" class="card-interactive p-5 group">
                 <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Rekap Aktivitas</p>
                 <p class="text-sm text-slate-500 mt-1">Lihat histori progres harian serta tugas yang sudah tuntas.</p>
             </a>
-            <a href="{{ route('leaves.index') }}" class="card p-5 hover:border-indigo-300 group">
+            <a href="{{ route('leaves.index') }}" class="card-interactive p-5 group">
                 <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Ajukan Cuti</p>
                 <p class="text-sm text-slate-500 mt-1">Kirim permohonan cuti dan pantau validasi Manajer hingga persetujuan Bos.</p>
             </a>
         </div>
     @else
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <a href="{{ route('attendance.history') }}" class="card p-5 hover:border-indigo-300 group">
+            <a href="{{ route('attendance.history') }}" class="card-interactive p-5 group">
                 <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Rekap Absen Saya</p>
                 <p class="text-sm text-slate-500 mt-1">Lihat riwayat kehadiran pribadi, perbarui keterangan, dan ekspor Excel.</p>
             </a>
-            <a href="{{ route('dashboard') }}" class="card p-5 hover:border-indigo-300 group">
+            <a href="{{ route('dashboard') }}" class="card-interactive p-5 group">
                 <p class="font-semibold text-slate-900 group-hover:text-indigo-600">Kembali ke Dashboard</p>
                 <p class="text-sm text-slate-500 mt-1">Pantau ringkasan tim, tugas, dan persetujuan cuti.</p>
             </a>

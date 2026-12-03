@@ -15,10 +15,13 @@
     <div class="app-main">
         <x-layout.navbar :title="$title ?? 'Dashboard'" />
 
-        <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto page-enter">
             <x-ui.alert />
             {{ $slot }}
         </main>
     </div>
+
+    <x-ui.file-preview-modal />
+    <x-ui.empty-guide-modal />
 </body>
 </html>

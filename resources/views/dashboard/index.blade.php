@@ -25,11 +25,11 @@
     </x-ui.page-header>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <x-ui.stat-card label="Anggota Tim" :value="$summary['total_employees']" icon="users" tone="indigo" />
-        <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" />
-        <x-ui.stat-card label="Absen Perlu Aksi" :value="$summary['today_pending']" icon="warning" tone="amber" />
-        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" />
-        <x-ui.stat-card label="Cuti Perlu Cek" :value="$summary['pending_admin_leaves']" icon="calendar" tone="rose" />
+        <x-ui.stat-card label="Anggota Tim" :value="$summary['total_employees']" icon="users" tone="violet" tooltip="Bawahan di bawah wewenang Anda" />
+        <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" tooltip="Absensi tim tercatat hari ini" />
+        <x-ui.stat-card label="Absen Perlu Aksi" :value="$summary['today_pending']" icon="warning" tone="amber" tooltip="Menunggu persetujuan atau penolakan Anda" />
+        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" tooltip="Tugas tim yang masih berjalan" />
+        <x-ui.stat-card label="Cuti Perlu Cek" :value="$summary['pending_admin_leaves']" icon="calendar" tone="rose" tooltip="Pengajuan cuti menunggu verifikasi Admin/GM" />
     </div>
 
     <x-ui.card :title="'Absensi Tim Hari Ini (' . now()->locale('id')->translatedFormat('d F Y') . ')'">
@@ -115,6 +115,25 @@
                             <p class="text-xs text-slate-500">{{ $leave->date_range }} ({{ $leave->days_count }} hari) &mdash; {{ $leave->reason }}</p>
                         </div>
                         <a href="{{ route('admin.leaves.index') }}" class="btn btn-secondary btn-sm">Cek Validitas</a>
+                    </div>
+                @endforeach
+            </div>
+        </x-ui.card>
+    @endif
+
+    @if (($assignedTasks ?? collect())->isNotEmpty())
+        <x-ui.card title="Tugas Masuk dari Atasan">
+            <x-slot:actions>
+                <a href="{{ route('tasks.index') }}" class="btn btn-secondary btn-sm">Lihat Semua Tugas</a>
+            </x-slot:actions>
+            <div class="space-y-3">
+                @foreach ($assignedTasks as $task)
+                    <div class="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-900 truncate">{{ $task->title }}</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Dari {{ $task->assigner?->name }} &bull; Deadline {{ $task->due_date->format('d M Y') }}</p>
+                        </div>
+                        <x-ui.badge :tone="$task->priority->badgeTone()">{{ $task->priority->value }}</x-ui.badge>
                     </div>
                 @endforeach
             </div>

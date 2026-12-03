@@ -15,11 +15,11 @@
     </x-ui.page-header>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <x-ui.stat-card label="Total Tim Operasional" :value="$summary['total_employees']" icon="users" tone="indigo" />
-        <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" />
-        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" />
-        <x-ui.stat-card label="Tugas Selesai" :value="$summary['completed_tasks']" icon="check" tone="emerald" />
-        <x-ui.stat-card label="Cuti Menunggu Keputusan" :value="$summary['pending_boss_leaves']" icon="warning" tone="amber" />
+        <x-ui.stat-card label="Total Tim Operasional" :value="$summary['total_employees']" icon="users" tone="violet" tooltip="Total anggota Level 1–5 lintas divisi" />
+        <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" tooltip="Absen masuk tercatat hari ini" />
+        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" tooltip="Tugas dalam status Proses lintas divisi" />
+        <x-ui.stat-card label="Tugas Selesai" :value="$summary['completed_tasks']" icon="check" tone="indigo" tooltip="Tugas yang sudah berstatus Tuntas" />
+        <x-ui.stat-card label="Cuti Menunggu Keputusan" :value="$summary['pending_boss_leaves']" icon="warning" tone="amber" tooltip="Pengajuan cuti siap diputuskan Direksi / Owner" />
     </div>
 
     <x-ui.card title="Pengajuan Cuti Menunggu Keputusan Direksi / Owner">
@@ -47,7 +47,7 @@
                                 <td class="font-medium text-slate-900">{{ $leave->user->name }}</td>
                                 <td>{{ $leave->leave_type->value }} ({{ $leave->date_range }} / {{ $leave->days_count }} hr)</td>
                                 <td class="max-w-xs">{{ $leave->reason }}</td>
-                                <td class="text-xs text-slate-600">{{ $leave->admin_note ?: 'Valid' }} ({{ $leave->verifier?->name ?? 'Auto' }})</td>
+                                <td class="text-xs text-slate-600">{{ $leave->admin_note ?: ($leave->verifier ? 'Valid' : 'Langsung Level 5') }} ({{ $leave->verifier?->name ?? 'GM' }})</td>
                                 <td class="text-right">
                                     <a href="{{ route('boss.leaves.index') }}" class="btn btn-primary btn-sm">Putuskan</a>
                                 </td>

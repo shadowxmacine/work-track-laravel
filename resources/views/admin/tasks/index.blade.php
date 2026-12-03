@@ -1,10 +1,20 @@
 @use('App\Enums\ActivityStatus')
 @use('App\Enums\TaskPriority')
 
+@php
+    $isGeneralManager = auth()->user()->isGeneralManager();
+    $pageTitle = $readOnly
+        ? 'Pantau Tugas & Progres Semua Bidang'
+        : ($isGeneralManager ? 'Beri & Pantau Tugas Lintas Divisi' : 'Beri & Pantau Tugas Bidang ' . auth()->user()->division_name);
+    $pageSubtitle = $readOnly
+        ? 'Monitoring seluruh tugas lintas bidang beserta status, prioritas, dan bukti penyelesaian.'
+        : ($isGeneralManager ? 'Berikan tugas lintas bidang divisi untuk Level 1–4. Jika tidak memilih karyawan, hanya tugas Dalam Proses yang ditampilkan.' : 'Berikan tugas ke karyawan bidang Anda. Jika tidak memilih karyawan, hanya tugas yang masih Dalam Proses yang ditampilkan.');
+@endphp
+
 <x-layouts.app :title="$readOnly ? 'Pantau Tugas Tim' : 'Beri & Pantau Tugas Karyawan'">
     <x-ui.page-header
-        :title="$readOnly ? 'Pantau Tugas & Progres Semua Bidang' : 'Beri & Pantau Tugas Bidang ' . auth()->user()->division_name"
-        :subtitle="$readOnly ? 'Monitoring seluruh tugas lintas bidang beserta status, prioritas, dan bukti penyelesaian.' : 'Berikan tugas ke karyawan bidang Anda. Jika tidak memilih karyawan, hanya tugas yang masih Dalam Proses yang ditampilkan.'"
+        :title="$pageTitle"
+        :subtitle="$pageSubtitle"
     >
         <x-slot:actions>
             @unless ($readOnly)
@@ -21,7 +31,9 @@
             $employeeOptions = $employees->mapWithKeys(fn ($e) => [$e->id => "{$e->name} ({$e->display_job})"])->all();
         @endphp
 
-        <form method="GET" class="flex flex-wrap items-center gap-2.5 mb-5">
+        <form method="GET" class="filter-bar">
+            <x-ui.search-input placeholder="Cari judul tugas atau penerima..." data-table-search="tasks-table" />
+
             @if ($divisions->isNotEmpty())
                 <select name="division_id" class="form-control !w-auto min-w-52" data-auto-submit>
                     <option value="">Semua Bidang Divisi</option>
@@ -31,7 +43,7 @@
                 </select>
             @endif
 
-            <select name="employee_id" class="form-control !w-auto min-w-56" data-auto-submit>
+            <select name="employee_id" class="form-control !w-auto min-w-52" data-auto-submit>
                 <option value="">{{ $readOnly ? 'Semua Karyawan' : 'Semua Karyawan (Aktif Saja)' }}</option>
                 @foreach ($employeeOptions as $id => $label)
                     <option value="{{ $id }}" @selected((int) $selectedEmployeeId === (int) $id)>{{ $label }}</option>
@@ -58,15 +70,24 @@
             </select>
 
             @if ($selectedEmployeeId || $selectedDivisionId || $selectedStatus || $selectedPriority)
-                <a href="{{ url()->current() }}" class="btn btn-ghost btn-sm">Reset</a>
+                <a href="{{ url()->current() }}" class="btn btn-secondary btn-sm">Reset</a>
             @endif
         </form>
 
         @if ($tasks->isEmpty())
-            <x-ui.empty-state title="Tidak ada tugas" description="Belum ada tugas yang sesuai dengan filter saat ini." />
+            <x-ui.empty-state
+                title="Tidak ada tugas"
+                description="Belum ada tugas yang sesuai dengan filter saat ini."
+                guide-title="Alur Penugasan &amp; Monitoring Tugas"
+                guide="Filter dropdown berubah otomatis tanpa tombol Filter. Saat tidak memilih karyawan, hanya tugas yang masih Dalam Proses yang ditampilkan agar daftar tetap ringkas."
+            >
+                @unless ($readOnly)
+                    <button type="button" class="btn btn-primary btn-sm" data-modal-open="assign-task-modal">Beri Tugas Baru</button>
+                @endunless
+            </x-ui.empty-state>
         @else
             <div class="table-container">
-                <table class="data-table">
+                <table id="tasks-table" class="data-table">
                     <thead>
                         <tr>
                             <th>No</th>
@@ -83,13 +104,28 @@
                     </thead>
                     <tbody>
                         @foreach ($tasks as $task)
+                            @php
+                                $progressCount = $task->activities->count();
+                                $barWidth = $task->isCompleted()
+                                    ? 'w-full'
+                                    : match (true) {
+                                        $progressCount >= 4 => 'w-full',
+                                        $progressCount === 3 => 'w-3/4',
+                                        $progressCount === 2 => 'w-1/2',
+                                        $progressCount === 1 => 'w-1/4',
+                                        default => 'w-0',
+                                    };
+                                $latestTooltip = $progressCount > 0
+                                    ? $task->activities->first()->title . ' (' . $task->activities->first()->formatted_logged_date . ')'
+                                    : 'Belum ada progres harian tercatat';
+                            @endphp
                             <tr>
                                 <td>{{ $loop->iteration }}</td>
-                                <td class="max-w-xs space-y-1">
+                                <td class="max-w-xs space-y-1.5">
                                     <p class="font-semibold text-slate-900">{{ $task->title }}</p>
                                     <p class="text-xs text-slate-600">{{ $task->description }}</p>
                                     @if ($task->attachment_url)
-                                        <a href="{{ $task->attachment_url }}" target="_blank" class="text-xs text-indigo-600 hover:underline inline-block">Lihat Foto Tugas</a>
+                                        <x-ui.file-button :url="$task->attachment_url" :path="$task->attachment" label="Lihat Foto Tugas" title="Foto Referensi Tugas" />
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap">
@@ -102,16 +138,23 @@
                                 <td>
                                     <x-ui.badge :tone="$task->priority->badgeTone()">{{ $task->priority->value }}</x-ui.badge>
                                 </td>
-                                <td class="whitespace-nowrap text-xs text-slate-600">
+                                <td class="whitespace-nowrap text-xs text-slate-600" data-tooltip="Rentang pengerjaan {{ $task->formatted_range }}">
                                     <p>{{ $task->formatted_range }}</p>
-                                    <p class="text-[11px] text-slate-400">Deadline: {{ $task->due_date->format('d M Y') }}</p>
+                                    <p @class(['text-[11px]', 'text-rose-600 font-semibold' => $task->due_date->isPast() && ! $task->isCompleted(), 'text-slate-400' => ! $task->due_date->isPast() || $task->isCompleted()])>
+                                        Deadline: {{ $task->due_date->format('d M Y') }}
+                                    </p>
                                 </td>
                                 <td>
                                     <x-ui.badge :tone="$task->status->badgeTone()">{{ $task->status->label() }}</x-ui.badge>
                                 </td>
-                                <td class="max-w-xs text-xs space-y-1">
-                                    @if ($task->activities->isNotEmpty())
-                                        <p class="font-semibold text-slate-700">{{ $task->activities->count() }} Progres:</p>
+                                <td class="max-w-xs text-xs space-y-1.5">
+                                    <div class="flex items-center gap-2" data-tooltip="{{ $latestTooltip }}">
+                                        <span class="font-semibold text-slate-700">{{ $progressCount }} Progres</span>
+                                        <div class="progress-track">
+                                            <div class="progress-fill {{ $barWidth }}"></div>
+                                        </div>
+                                    </div>
+                                    @if ($progressCount > 0)
                                         <p class="text-slate-600">{{ $task->activities->first()->title }} ({{ $task->activities->first()->formatted_logged_date }})</p>
                                     @else
                                         <span class="text-slate-400 italic">Belum ada progres</span>
@@ -120,7 +163,7 @@
                                         <p class="text-emerald-700 font-medium">Bukti: {{ $task->completion_proof }}</p>
                                     @endif
                                     @if ($task->proof_file_url)
-                                        <a href="{{ $task->proof_file_url }}" target="_blank" class="text-indigo-600 hover:underline inline-block">Buka Lampiran Bukti</a>
+                                        <x-ui.file-button :url="$task->proof_file_url" :path="$task->proof_file" label="Buka Lampiran Bukti" title="Bukti Penyelesaian Tugas" />
                                     @endif
                                 </td>
                                 @unless ($readOnly)

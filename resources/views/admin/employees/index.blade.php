@@ -1,9 +1,15 @@
 @use('App\Enums\UserRole')
 
 <x-layouts.app :title="auth()->user()->isBoss() ? 'Data Akun & Jabatan' : 'Data Tim'">
+    @php
+        $viewer = auth()->user();
+        $pageTitle = $viewer->isBoss()
+            ? 'Data Akun, Struktur Role &amp; Jabatan'
+            : ($viewer->isGeneralManager() ? 'Anggota Tim (Lintas Divisi)' : 'Anggota Tim (' . $viewer->division_name . ')');
+    @endphp
     <x-ui.page-header
-        :title="auth()->user()->isBoss() ? 'Data Akun, Struktur Role &amp; Jabatan' : 'Anggota Tim (' . auth()->user()->division_name . ')'"
-        :subtitle="auth()->user()->isBoss() ? 'Filter berdasarkan level role (Level 1–7), bidang divisi, atau jabatan. Direksi dapat mengelola Level 1–5; Owner berwenang penuh hingga Direksi.' : 'Daftar anggota tim yang berada di bawah wewenang Anda.'"
+        :title="$pageTitle"
+        :subtitle="$viewer->isBoss() ? 'Filter berdasarkan level role (Level 1–7), bidang divisi, atau jabatan. Direksi dapat mengelola Level 1–5; Owner berwenang penuh hingga Direksi.' : 'Daftar anggota tim yang berada di bawah wewenang Anda.'"
     >
         <x-slot:actions>
             @if (auth()->user()->isBoss())
@@ -28,60 +34,59 @@
 
     <x-ui.card>
         @if (auth()->user()->isBoss())
-            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-                <input
-                    type="search"
-                    name="q"
-                    value="{{ $search }}"
-                    placeholder="Cari nama / username..."
-                    class="form-control"
+            <form method="GET" class="filter-bar">
+                <x-ui.search-input
+                    :value="$search"
+                    placeholder="Cari nama, username, atau email..."
                     data-table-search="employees-table"
-                >
+                />
 
-                <select name="role" class="form-control" data-auto-submit>
+                <select name="role" class="form-control !w-auto min-w-48" data-auto-submit>
                     <option value="">Semua Role (Level 1–7)</option>
                     @foreach (UserRole::options() as $val => $label)
                         <option value="{{ $val }}" @selected($selectedRole === $val)>{{ $label }}</option>
                     @endforeach
                 </select>
 
-                <select name="division_id" class="form-control" data-auto-submit>
+                <select name="division_id" class="form-control !w-auto min-w-48" data-auto-submit>
                     <option value="">Semua Bidang Divisi</option>
                     @foreach ($divisions as $div)
                         <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
                     @endforeach
                 </select>
 
-                <select name="job_position_id" class="form-control" data-auto-submit>
+                <select name="job_position_id" class="form-control !w-auto min-w-52" data-auto-submit>
                     <option value="">Semua Jabatan</option>
-                    @foreach ($jobPositions as $pos)
+                    @foreach ($filterJobPositions as $pos)
                         <option value="{{ $pos->id }}" @selected((int) $selectedPositionId === (int) $pos->id)>
                             {{ $pos->name }} ({{ $pos->role->label() }})
                         </option>
                     @endforeach
                 </select>
 
-                <div class="flex items-center gap-2">
-                    @if ($search || $selectedRole || $selectedDivisionId || $selectedPositionId)
-                        <a href="{{ route('admin.employees.index') }}" class="btn btn-secondary w-full">Reset Filter</a>
-                    @endif
-                </div>
+                @if ($search || $selectedRole || $selectedDivisionId || $selectedPositionId)
+                    <a href="{{ route('admin.employees.index') }}" class="btn btn-secondary btn-sm">Reset Filter</a>
+                @endif
             </form>
         @else
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <input
-                    type="search"
-                    value="{{ $search }}"
+            <div class="filter-bar justify-between">
+                <x-ui.search-input
+                    :value="$search"
                     placeholder="Cari nama, jabatan, atau username..."
-                    class="form-control max-w-sm"
+                    class="max-w-sm"
                     data-table-search="employees-table"
-                >
-                <span class="text-xs text-slate-500">Total: {{ $employees->count() }} anggota tim</span>
+                />
+                <span class="text-xs font-medium text-slate-500">Total: {{ $employees->count() }} anggota tim</span>
             </div>
         @endif
 
         @if ($employees->isEmpty())
-            <x-ui.empty-state title="Tidak ada data akun" description="Coba ubah filter atau tambah akun baru." />
+            <x-ui.empty-state
+                title="Tidak ada data akun"
+                description="Coba ubah filter pencarian atau tambahkan akun baru."
+                guide-title="Aturan Hierarki Akun &amp; Jabatan"
+                guide="Saat menambahkan akun baru, pilih Role &amp; Bidang Divisi terlebih dahulu maka daftar Jabatan otomatis aktif dan tersaring sesuai divisi yang dipilih. Direksi mengelola Level 1–5; Owner berwenang hingga Level 7."
+            />
         @else
             <div class="table-container">
                 <table id="employees-table" class="data-table">

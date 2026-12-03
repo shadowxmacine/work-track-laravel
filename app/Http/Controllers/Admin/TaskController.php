@@ -31,6 +31,10 @@ class TaskController extends Controller
             ->orderBy('name')
             ->get();
 
+        if ($employeeId && $divisionId && ! $subordinates->contains('id', $employeeId)) {
+            $employeeId = null;
+        }
+
         $effectiveStatus = $statusFilter === 'all'
             ? null
             : ($statusFilter ?: ($employeeId ? null : ActivityStatus::Process->value));

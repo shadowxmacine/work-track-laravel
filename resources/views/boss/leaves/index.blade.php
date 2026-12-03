@@ -41,19 +41,21 @@
                                 <td class="max-w-xs text-xs space-y-1">
                                     <p>{{ $leave->reason }}</p>
                                     @if ($leave->attachment_url)
-                                        <a href="{{ $leave->attachment_url }}" target="_blank" class="text-indigo-600 hover:underline inline-block">Lihat Lampiran</a>
+                                        <x-ui.file-button :url="$leave->attachment_url" :path="$leave->attachment" label="Lihat Lampiran" title="Lampiran Pengajuan Cuti" />
                                     @endif
                                 </td>
                                 <td class="text-xs max-w-xs">
                                     @if ($leave->verifier)
                                         <p class="font-medium text-slate-700">{{ $leave->verifier->name }}</p>
                                         <p class="text-slate-500">{{ $leave->admin_note ?: 'Dinyatakan valid' }}</p>
+                                    @elseif ($leave->status === LeaveStatus::PendingBoss)
+                                        <span class="text-indigo-600 font-medium">Langsung ke Direksi / Owner (Level 5)</span>
                                     @else
                                         <span class="text-slate-400">Menunggu cek Admin</span>
                                     @endif
                                 </td>
                                 <td>
-                                    <x-ui.badge :tone="$leave->status->badgeTone()">{{ $leave->status->label() }}</x-ui.badge>
+                                    <x-ui.leave-stepper :leave="$leave" />
                                 </td>
                                 <td class="text-right whitespace-nowrap">
                                     @if ($leave->status === LeaveStatus::PendingBoss)

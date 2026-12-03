@@ -12,10 +12,10 @@
     </x-ui.page-header>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <x-ui.stat-card label="Kehadiran Bulan Ini" :value="$summary['month_attendance_count'] . ' Hari'" icon="calendar" tone="indigo" />
-        <x-ui.stat-card label="Total Jam Kerja Pada Hari Ini" :value="$summary['today_work_hours']" icon="clock" tone="emerald" />
-        <x-ui.stat-card label="Tugas Aktif / Selesai" :value="$summary['ongoing_tasks'] . ' / ' . $summary['completed_tasks']" icon="clipboard" tone="sky" />
-        <x-ui.stat-card label="Cuti Dalam Proses" :value="$summary['pending_leaves'] . ' Ajuan'" icon="document" tone="amber" />
+        <x-ui.stat-card label="Kehadiran Bulan Ini" :value="$summary['month_attendance_count'] . ' Hari'" icon="calendar" tone="violet" tooltip="Jumlah hari masuk kerja tercatat bulan ini" />
+        <x-ui.stat-card label="Total Jam Kerja Pada Hari Ini" :value="$summary['today_work_hours']" icon="clock" tone="emerald" tooltip="Akumulasi durasi kerja hari ini" />
+        <x-ui.stat-card label="Tugas Aktif / Selesai" :value="$summary['ongoing_tasks'] . ' / ' . $summary['completed_tasks']" icon="clipboard" tone="sky" tooltip="Perbandingan tugas dalam proses dan tugas tuntas" />
+        <x-ui.stat-card label="Cuti Dalam Proses" :value="$summary['pending_leaves'] . ' Ajuan'" icon="document" tone="amber" tooltip="Pengajuan cuti menunggu cek Admin / Boss" />
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

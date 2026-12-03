@@ -10,7 +10,7 @@
     </form>
 
     @if ($exportUrl)
-        <a href="{{ $exportUrl }}" class="btn btn-success btn-sm">
+        <a href="{{ $exportUrl }}" class="btn btn-success btn-sm" data-tooltip="Unduh laporan dalam format Excel (.xlsx)">
             <x-ui.icon name="download" class="w-4 h-4" />
             Export Excel
         </a>

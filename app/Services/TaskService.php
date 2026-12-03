@@ -43,7 +43,11 @@ class TaskService
             'completed_at' => $now,
         ]);
 
-        if ($task->activities()->count() === 0) {
+        $hasOpenProgress = $task->activities()
+            ->where('status', ActivityStatus::Process)
+            ->exists();
+
+        if (! $hasOpenProgress) {
             $task->activities()->create([
                 'user_id' => $task->user_id,
                 'logged_date' => today(),
@@ -53,18 +57,23 @@ class TaskService
                 'status' => ActivityStatus::Completed,
                 'detail' => $task->description,
                 'completion_proof' => $data['completion_proof'],
-                'proof_file' => $storedProof,
+                'proof_file' => $storedProof ?? $task->proof_file,
                 'completed_at' => $now,
             ]);
         } else {
+            $updateData = [
+                'status' => ActivityStatus::Completed,
+                'completion_proof' => $data['completion_proof'],
+                'completed_at' => $now,
+            ];
+
+            if ($storedProof !== null) {
+                $updateData['proof_file'] = $storedProof;
+            }
+
             $task->activities()
                 ->where('status', ActivityStatus::Process)
-                ->update([
-                    'status' => ActivityStatus::Completed,
-                    'completion_proof' => $data['completion_proof'],
-                    'proof_file' => $storedProof,
-                    'completed_at' => $now,
-                ]);
+                ->update($updateData);
         }
 
         return $task;
@@ -73,11 +82,41 @@ class TaskService
     public function toggleStatus(Task $task): Task
     {
         $next = $task->status->next();
+        $now = now();
 
         $task->update([
             'status' => $next,
-            'completed_at' => $next === ActivityStatus::Completed ? now() : null,
+            'completed_at' => $next === ActivityStatus::Completed ? $now : null,
         ]);
+
+        if ($next === ActivityStatus::Completed) {
+            $hasOpenProgress = $task->activities()
+                ->where('status', ActivityStatus::Process)
+                ->exists();
+
+            if ($hasOpenProgress) {
+                $task->activities()
+                    ->where('status', ActivityStatus::Process)
+                    ->update([
+                        'status' => ActivityStatus::Completed,
+                        'completion_proof' => $task->completion_proof ?? 'Ditandai selesai oleh pimpinan.',
+                        'completed_at' => $now,
+                    ]);
+            } elseif ($task->activities()->count() === 0) {
+                $task->activities()->create([
+                    'user_id' => $task->user_id,
+                    'logged_date' => today(),
+                    'title' => $task->title,
+                    'start_date' => $task->start_date,
+                    'end_date' => today(),
+                    'status' => ActivityStatus::Completed,
+                    'detail' => $task->description,
+                    'completion_proof' => $task->completion_proof ?? 'Ditandai selesai oleh pimpinan.',
+                    'proof_file' => $task->proof_file,
+                    'completed_at' => $now,
+                ]);
+            }
+        }
 
         return $task;
     }

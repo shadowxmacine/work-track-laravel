@@ -1,7 +1,13 @@
 <x-layouts.app title="Beri Jam Lembur">
+    @php
+        $isGeneralManager = auth()->user()->isGeneralManager();
+        $overtimeTitle = $isGeneralManager
+            ? 'Penugasan Jam Lembur Lintas Divisi'
+            : 'Penugasan Jam Lembur Bidang ' . auth()->user()->division_name;
+    @endphp
     <x-ui.page-header
-        :title="'Penugasan Jam Lembur Bidang ' . auth()->user()->division_name"
-        subtitle="Berikan jam lembur kepada karyawan bidang Anda sesuai kebutuhan operasional atau proyek."
+        :title="$overtimeTitle"
+        subtitle="Berikan jam lembur kepada karyawan sesuai wewenang dan kebutuhan operasional atau proyek."
     >
         <x-slot:actions>
             <button type="button" class="btn btn-primary" data-modal-open="assign-overtime-modal">
@@ -16,23 +22,41 @@
             $employeeOptions = $employees->mapWithKeys(fn ($e) => [$e->id => "{$e->name} ({$e->display_job})"])->all();
         @endphp
 
-        <form method="GET" class="flex flex-wrap items-center gap-2.5 mb-4">
+        <form method="GET" class="filter-bar">
+            <x-ui.search-input placeholder="Cari agenda, nota dinas, atau nama..." data-table-search="overtimes-table" />
+
+            @if ($divisions->isNotEmpty())
+                <select name="division_id" class="form-control !w-auto min-w-52" data-auto-submit>
+                    <option value="">Semua Bidang Divisi</option>
+                    @foreach ($divisions as $div)
+                        <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+                    @endforeach
+                </select>
+            @endif
+
             <select name="employee_id" class="form-control !w-auto min-w-56" data-auto-submit>
                 <option value="">Semua Karyawan</option>
                 @foreach ($employeeOptions as $id => $label)
                     <option value="{{ $id }}" @selected((int) $selectedEmployeeId === (int) $id)>{{ $label }}</option>
                 @endforeach
             </select>
-            @if ($selectedEmployeeId)
-                <a href="{{ url()->current() }}" class="btn btn-ghost btn-sm">Reset</a>
+            @if ($selectedEmployeeId || $selectedDivisionId)
+                <a href="{{ url()->current() }}" class="btn btn-secondary btn-sm">Reset</a>
             @endif
         </form>
 
         @if ($overtimes->isEmpty())
-            <x-ui.empty-state title="Belum ada penugasan lembur" description="Klik tombol Beri Jam Lembur untuk menugaskan lembur ke karyawan." />
+            <x-ui.empty-state
+                title="Belum ada penugasan lembur"
+                description="Klik tombol Beri Jam Lembur untuk menugaskan lembur ke karyawan."
+                guide-title="Alur Penugasan Jam Lembur"
+                guide="Manajer &amp; General Manager dapat memberikan jadwal lembur lengkap dengan jam mulai/selesai, agenda, dan nota dinas. Total jam di atas 8 jam dihitung otomatis sebagai rincian jam lembur."
+            >
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="assign-overtime-modal">Beri Jam Lembur</button>
+            </x-ui.empty-state>
         @else
             <div class="table-container">
-                <table class="data-table">
+                <table id="overtimes-table" class="data-table">
                     <thead>
                         <tr>
                             <th>Karyawan</th>

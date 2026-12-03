@@ -41,11 +41,11 @@
                                 <td class="max-w-xs text-xs space-y-1">
                                     <p>{{ $leave->reason }}</p>
                                     @if ($leave->attachment_url)
-                                        <a href="{{ $leave->attachment_url }}" target="_blank" class="text-indigo-600 hover:underline inline-block">Buka Lampiran</a>
+                                        <x-ui.file-button :url="$leave->attachment_url" :path="$leave->attachment" label="Buka Lampiran" title="Lampiran Pengajuan Cuti" />
                                     @endif
                                 </td>
                                 <td>
-                                    <x-ui.badge :tone="$leave->status->badgeTone()">{{ $leave->status->label() }}</x-ui.badge>
+                                    <x-ui.leave-stepper :leave="$leave" />
                                 </td>
                                 <td class="text-xs max-w-xs">
                                     {{ $leave->admin_note ?: ($leave->boss_note ?: '-') }}

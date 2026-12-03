@@ -54,7 +54,7 @@ class RecapService
             'active_tasks' => $scopeSub(Task::where('status', ActivityStatus::Process))->count(),
             'completed_tasks' => $scopeSub(Task::where('status', ActivityStatus::Completed))->count(),
             'pending_admin_leaves' => $scopeSub(Leave::where('status', LeaveStatus::PendingAdmin))->count(),
-            'pending_boss_leaves' => Leave::where('status', LeaveStatus::PendingBoss)->count(),
+            'pending_boss_leaves' => $scopeSub(Leave::where('status', LeaveStatus::PendingBoss))->count(),
         ];
     }
 

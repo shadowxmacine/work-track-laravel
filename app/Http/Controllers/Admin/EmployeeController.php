@@ -24,6 +24,17 @@ class EmployeeController extends Controller
         $divisionId = $request->integer('division_id') ?: null;
         $positionId = $request->integer('job_position_id') ?: null;
 
+        $filteredPositions = JobPosition::with('division')
+            ->when($divisionId, fn ($q) => $q->where('division_id', $divisionId))
+            ->when($roleFilter, fn ($q) => $q->where('role', $roleFilter))
+            ->orderBy('career_level')
+            ->orderBy('name')
+            ->get();
+
+        if ($positionId && ! $filteredPositions->contains('id', $positionId)) {
+            $positionId = null;
+        }
+
         $employees = User::managedBy($viewer)
             ->with(['division', 'jobPosition'])
             ->when($viewer->isBoss() && $roleFilter, fn ($q) => $q->where('role', $roleFilter))
@@ -37,7 +48,8 @@ class EmployeeController extends Controller
         return view('admin.employees.index', [
             'employees' => $employees,
             'divisions' => Division::orderBy('name')->get(),
-            'jobPositions' => JobPosition::with('division')->orderBy('name')->get(),
+            'jobPositions' => JobPosition::with('division')->orderBy('career_level')->orderBy('name')->get(),
+            'filterJobPositions' => $filteredPositions,
             'manageableRoles' => $viewer->isBoss() ? UserRole::optionsManageableBy($viewer->role) : [],
             'search' => $search,
             'selectedRole' => $roleFilter,

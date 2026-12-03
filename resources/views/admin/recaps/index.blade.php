@@ -1,39 +1,41 @@
 <x-layouts.app title="Rekap Karyawan">
     <x-ui.page-header
-        :title="auth()->user()->isBoss() ? 'Rekap Karyawan Lintas Bidang' : 'Rekap Karyawan Bidang ' . auth()->user()->division_name"
+        :title="(auth()->user()->isBoss() || auth()->user()->isGeneralManager()) ? 'Rekap Karyawan Lintas Bidang' : 'Rekap Karyawan Bidang ' . auth()->user()->division_name"
         subtitle="Pilih karyawan untuk melihat histori detail atau mengunduh laporan Excel."
     />
 
     <x-ui.card>
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <form method="GET" class="flex flex-wrap items-center gap-2 w-full">
-                <input
-                    type="search"
-                    name="q"
-                    value="{{ $search }}"
-                    placeholder="Cari nama, jabatan, atau username..."
-                    class="form-control max-w-xs"
-                    data-table-search="recaps-table"
-                >
+        <form method="GET" class="filter-bar justify-between">
+            <x-ui.search-input
+                :value="$search"
+                placeholder="Cari nama, jabatan, atau username..."
+                class="max-w-sm"
+                data-table-search="recaps-table"
+            />
 
-                @if ($divisions->isNotEmpty())
-                    <select name="division_id" class="form-control !w-auto min-w-52" data-auto-submit>
-                        <option value="">Semua Bidang Divisi</option>
-                        @foreach ($divisions as $div)
-                            <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
-                        @endforeach
-                    </select>
-                @endif
+            @if ($divisions->isNotEmpty())
+                <select name="division_id" class="form-control !w-auto min-w-52" data-auto-submit>
+                    <option value="">Semua Bidang Divisi</option>
+                    @foreach ($divisions as $div)
+                        <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+                    @endforeach
+                </select>
+            @endif
 
-                @if ($search || $selectedDivisionId)
-                    <a href="{{ route('admin.recaps.index') }}" class="btn btn-ghost btn-sm">Reset</a>
-                @endif
-            </form>
-            <span class="text-xs text-slate-500 shrink-0">Menampilkan {{ $employees->count() }} karyawan</span>
-        </div>
+            @if ($search || $selectedDivisionId)
+                <a href="{{ route('admin.recaps.index') }}" class="btn btn-secondary btn-sm">Reset</a>
+            @endif
+
+            <span class="text-xs font-medium text-slate-500 ml-auto">Menampilkan {{ $employees->count() }} karyawan</span>
+        </form>
 
         @if ($employees->isEmpty())
-            <x-ui.empty-state title="Tidak ada data karyawan" description="Tidak ditemukan karyawan pada bidang/pencarian yang dipilih." />
+            <x-ui.empty-state
+                title="Tidak ada data karyawan"
+                description="Tidak ditemukan karyawan pada bidang/pencarian yang dipilih."
+                guide-title="Pantauan Rekap &amp; Ekspor Excel"
+                guide="Setiap anggota tim di bawah wewenang Anda menampilkan ringkasan jumlah Absen, Lembur, Aktivitas, dan Tugas. Klik tombol Absen, Lembur, atau Aktivitas untuk melihat histori per bulan dan ekspor Excel."
+            />
         @else
             <div class="table-container">
                 <table id="recaps-table" class="data-table">

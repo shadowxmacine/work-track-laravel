@@ -13,6 +13,7 @@ use App\Http\Controllers\Boss\LeaveApprovalController;
 use App\Http\Controllers\Boss\TaskMonitorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\FileController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -41,8 +42,16 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/activity', [ExportController::class, 'activity'])->name('activity');
     });
 
-    // Level 1-2 (Magang & Karyawan): Eksekutor tugas harian & aktivitas
-    Route::middleware('role:magang,karyawan')->group(function (): void {
+    Route::prefix('berkas')->name('files.')->group(function (): void {
+        Route::get('/tugas/{task}/lampiran', [FileController::class, 'taskAttachment'])->name('task-attachment');
+        Route::get('/tugas/{task}/bukti', [FileController::class, 'taskProof'])->name('task-proof');
+        Route::get('/aktivitas/{activity}/bukti', [FileController::class, 'activityProof'])->name('activity-proof');
+        Route::get('/cuti/{leave}/lampiran', [FileController::class, 'leaveAttachment'])->name('leave-attachment');
+        Route::get('/avatar/{user}', [FileController::class, 'avatar'])->name('avatar');
+    });
+
+    // Level 1-4 (Magang s.d. Manajer): Eksekutor tugas masuk & progres harian
+    Route::middleware('role:magang,karyawan,supervisor,manajer')->group(function (): void {
         Route::get('/tugas', [TaskController::class, 'index'])->name('tasks.index');
         Route::patch('/tugas/{task}/selesai', [TaskController::class, 'complete'])->name('tasks.complete');
 
