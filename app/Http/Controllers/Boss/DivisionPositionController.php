@@ -17,21 +17,29 @@ class DivisionPositionController extends Controller
     public function index(Request $request): View
     {
         $divisionId = $request->integer('division_id') ?: null;
+        $roleFilter = $request->string('role')->toString() ?: null;
 
-        $divisions = Division::orderBy('name')->get();
+        $allDivisions = Division::orderBy('name')->get();
 
-        $positions = JobPosition::with('division')
-            ->withCount('users')
-            ->when($divisionId, fn ($q) => $q->where('division_id', $divisionId))
-            ->orderBy('division_id')
-            ->orderBy('career_level')
+        $divisions = Division::with([
+            'jobPositions' => fn ($q) => $q
+                ->withCount('users')
+                ->when($roleFilter, fn ($sub) => $sub->where('role', $roleFilter))
+                ->orderBy('career_level')
+                ->orderBy('name'),
+        ])
+            ->when($divisionId, fn ($q) => $q->where('id', $divisionId))
             ->orderBy('name')
             ->get();
 
+        $totalPositions = $divisions->sum(fn (Division $div) => $div->jobPositions->count());
+
         return view('boss.positions.index', [
+            'allDivisions' => $allDivisions,
             'divisions' => $divisions,
-            'positions' => $positions,
             'selectedDivisionId' => $divisionId,
+            'selectedRole' => $roleFilter,
+            'totalPositions' => $totalPositions,
         ]);
     }
 
@@ -51,6 +59,7 @@ class DivisionPositionController extends Controller
             'name' => $data['name'],
             'slug' => $slug,
             'description' => $data['description'] ?? null,
+            'scope' => $data['scope'] ?? 'operational',
         ]);
 
         return back()->with('success', 'Bidang / divisi baru berhasil ditambahkan.');

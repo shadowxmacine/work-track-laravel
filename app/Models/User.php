@@ -14,7 +14,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'division_id', 'job_position_id', 'job_title', 'avatar'])]
+#[Fillable([
+    'name',
+    'username',
+    'email',
+    'gender',
+    'password',
+    'role',
+    'division_id',
+    'job_position_id',
+    'job_title',
+    'avatar',
+    'attendance_unlocked_date',
+    'attendance_locked_reason',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -27,6 +40,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'attendance_unlocked_date' => 'date',
         ];
     }
 
@@ -117,6 +131,31 @@ class User extends Authenticatable
         return $this->role === UserRole::GeneralManager;
     }
 
+    public function isHrd(): bool
+    {
+        return $this->role === UserRole::Hrd;
+    }
+
+    public function isEmployeeManager(): bool
+    {
+        return $this->role?->isEmployeeManager() ?? false;
+    }
+
+    public function isMarketing(): bool
+    {
+        return $this->division && str_contains(strtolower($this->division->slug), 'pemasaran');
+    }
+
+    public function isFemale(): bool
+    {
+        return ($this->gender ?? 'L') === 'P';
+    }
+
+    public function isAttendanceRequired(): bool
+    {
+        return $this->role?->isAttendanceRequired() ?? true;
+    }
+
     public function isManager(): bool
     {
         return $this->role?->isOperationalLeader() ?? false;
@@ -130,6 +169,11 @@ class User extends Authenticatable
     public function isEmployee(): bool
     {
         return $this->role?->isExecutor() ?? false;
+    }
+
+    public function isAttendanceUnlockedToday(): bool
+    {
+        return $this->attendance_unlocked_date?->isToday() ?? false;
     }
 
     public function hasRole(string ...$roles): bool
@@ -147,7 +191,7 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->isGeneralManager()) {
+        if ($this->role?->isMultiDivisionLeader()) {
             return $target->role->level() < $this->role->level();
         }
 

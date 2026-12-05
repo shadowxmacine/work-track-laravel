@@ -30,7 +30,7 @@ class RecapController extends Controller
         $employees = User::subordinatesOf($viewer)
             ->with(['division', 'jobPosition'])
             ->withCount(['attendances', 'overtimes', 'activities', 'tasks'])
-            ->when(($viewer->isBoss() || $viewer->isGeneralManager()) && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
+            ->when(($viewer->isBoss() || $viewer->role->isMultiDivisionLeader()) && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
             ->search($search)
             ->orderBy('role')
             ->orderBy('name')
@@ -38,7 +38,9 @@ class RecapController extends Controller
 
         return view('admin.recaps.index', [
             'employees' => $employees,
-            'divisions' => ($viewer->isBoss() || $viewer->isGeneralManager()) ? Division::orderBy('name')->get() : collect(),
+            'divisions' => ($viewer->isBoss() || $viewer->role->isMultiDivisionLeader()) ? Division::orderBy('name')->get() : collect(),
+            'alphaAlerts' => $this->attendance->alphaAlertsFor($viewer),
+            'lockedLeaveStaff' => $this->attendance->lockedLeaveStaffFor($viewer),
             'selectedDivisionId' => $divisionId,
             'search' => $search,
         ]);
@@ -56,6 +58,10 @@ class RecapController extends Controller
             'selectedMonth' => $month,
             'isAdminView' => true,
             'canVerify' => $request->user()->isManager() && $employee->id !== $request->user()->id,
+            'canUnlockAttendance' => in_array($request->user()->role->value, ['manajer', 'general_manager', 'hrd'], true)
+                && $employee->id !== $request->user()->id
+                && $employee->isAttendanceRequired()
+                && ! $employee->isDirector(),
         ]);
     }
 
@@ -93,5 +99,15 @@ class RecapController extends Controller
         $this->attendance->verify($attendance, AttendanceStatus::from($request->validated('status')));
 
         return back()->with('success', 'Status verifikasi absensi diperbarui.');
+    }
+
+    public function unlockAttendance(Request $request, User $employee): RedirectResponse
+    {
+        $this->authorizeEmployee($employee);
+        abort_if($employee->id === $request->user()->id, 403);
+
+        $this->attendance->unlockForEmployee($employee);
+
+        return back()->with('success', "Akses absensi hari ini untuk {$employee->name} telah dibuka oleh {$request->user()->name}.");
     }
 }

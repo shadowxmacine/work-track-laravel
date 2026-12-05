@@ -13,6 +13,21 @@ export function initTableFilter() {
     });
 }
 
+export function initCardSearch() {
+    document.querySelectorAll('[data-card-search]').forEach((input) => {
+        const container = document.getElementById(input.dataset.cardSearch);
+        if (!container) return;
+
+        input.addEventListener('input', () => {
+            const term = input.value.trim().toLowerCase();
+            container.querySelectorAll('[data-searchable-card]').forEach((card) => {
+                const match = card.textContent.toLowerCase().includes(term);
+                card.classList.toggle('hidden', !match);
+            });
+        });
+    });
+}
+
 export function initAutoSubmitFilters() {
     document.querySelectorAll('[data-auto-submit]').forEach((control) => {
         control.addEventListener('change', () => {

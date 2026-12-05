@@ -251,4 +251,32 @@
     .ui-tooltip.is-visible {
         @apply opacity-100 scale-100 translate-y-0;
     }
+
+    .division-card {
+        @apply rounded-2xl border border-indigo-100 bg-white/95 shadow-xs shadow-indigo-950/[0.03] overflow-hidden;
+    }
+
+    .division-card-header {
+        @apply px-5 py-4 border-b border-indigo-100/70 bg-gradient-to-r from-[#f8f7ff] to-white flex flex-wrap items-center justify-between gap-3;
+    }
+
+    .role-subcard {
+        @apply rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 flex flex-col gap-3 hover:border-indigo-200 hover:bg-white transition-colors;
+    }
+
+    .chain-step {
+        @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset;
+    }
+
+    .chain-step-done {
+        @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20;
+    }
+
+    .chain-step-active {
+        @apply bg-indigo-50 text-indigo-700 ring-indigo-600/25;
+    }
+
+    .chain-step-pending {
+        @apply bg-slate-100 text-slate-500 ring-slate-400/20;
+    }
 }

@@ -1,9 +1,18 @@
 <x-layouts.app title="Rekap Absensi">
     <x-ui.page-header
         :title="$isAdminView ? 'Rekap Absensi - ' . $employee->name : 'Rekap Absensi Saya'"
-        subtitle="Daftar kehadiran bulanan lengkap dengan durasi kerja, status verifikasi, dan ekspor Excel."
+        subtitle="Daftar kehadiran bulanan lengkap dengan durasi kerja, ketepatan waktu, status verifikasi, dan ekspor Excel."
     >
         <x-slot:actions>
+            @if (($isAdminView ?? false) && ($canUnlockAttendance ?? false))
+                <form method="POST" action="{{ route('admin.recaps.unlock', $employee) }}" data-confirm="Buka akses absen hari ini untuk {{ $employee->name }}?">
+                    @csrf
+                    <button type="submit" class="btn btn-warning btn-sm">
+                        <x-ui.icon name="unlock" class="w-4 h-4" />
+                        Buka Akses Absen Hari Ini
+                    </button>
+                </form>
+            @endif
             <x-ui.month-filter
                 :selected="$selectedMonth"
                 :export-url="route('exports.attendance', $employee)"
@@ -11,6 +20,15 @@
             />
         </x-slot:actions>
     </x-ui.page-header>
+
+    @if ($employee->attendance_locked_reason)
+        <div class="alert-banner alert-danger">
+            <div class="flex items-center gap-2">
+                <x-ui.icon name="lock" class="w-4 h-4 shrink-0" />
+                <span>{{ $employee->attendance_locked_reason }}</span>
+            </div>
+        </div>
+    @endif
 
     @forelse ($groupedAttendances as $month => $items)
         <x-ui.card :title="$month">
@@ -23,7 +41,8 @@
                             <th>Jam Masuk</th>
                             <th>Jam Keluar</th>
                             <th>Durasi</th>
-                            <th>Status</th>
+                            <th>Ketepatan Waktu</th>
+                            <th>Verifikasi</th>
                             <th>Keterangan</th>
                             @if (! $isAdminView || ($canVerify ?? false))
                                 <th class="text-right">Aksi</th>
@@ -44,6 +63,15 @@
                                     @endif
                                 </td>
                                 <td>{{ $item->duration_label }}</td>
+                                <td>
+                                    @if ($item->punctuality_status)
+                                        <x-ui.badge :tone="$item->punctuality_status->badgeTone()">
+                                            {{ $item->punctuality_status->value }}
+                                        </x-ui.badge>
+                                    @else
+                                        <span class="text-xs text-slate-400">-</span>
+                                    @endif
+                                </td>
                                 <td>
                                     <x-ui.badge :tone="$item->clock_in_status->badgeTone()">
                                         {{ $item->clock_in_status->value }}

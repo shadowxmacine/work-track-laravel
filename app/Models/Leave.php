@@ -13,10 +13,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'user_id',
     'leave_type',
+    'leave_detail',
     'start_date',
     'end_date',
     'days_count',
+    'exceeds_limit',
+    'is_director_notice',
     'reason',
+    'special_note',
     'attachment',
     'status',
     'verified_by',
@@ -46,6 +50,8 @@ class Leave extends Model
             'leave_type' => LeaveType::class,
             'start_date' => 'date',
             'end_date' => 'date',
+            'exceeds_limit' => 'boolean',
+            'is_director_notice' => 'boolean',
             'admin_verified_at' => 'datetime',
             'boss_decided_at' => 'datetime',
             'status' => LeaveStatus::class,
@@ -62,5 +68,12 @@ class Leave extends Model
     protected function dateRange(): Attribute
     {
         return Attribute::get(fn () => $this->start_date->format('d M Y').' - '.$this->end_date->format('d M Y'));
+    }
+
+    protected function displayCategory(): Attribute
+    {
+        return Attribute::get(fn () => $this->leave_detail
+            ? "{$this->leave_type->value} — {$this->leave_detail}"
+            : $this->leave_type->value);
     }
 }

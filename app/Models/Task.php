@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'user_id',
     'assigned_by',
+    'client_brief_id',
     'title',
     'description',
     'priority',
@@ -32,6 +33,11 @@ class Task extends Model
     public function assigner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_by');
+    }
+
+    public function clientBrief(): BelongsTo
+    {
+        return $this->belongsTo(ClientBrief::class);
     }
 
     public function activities(): HasMany

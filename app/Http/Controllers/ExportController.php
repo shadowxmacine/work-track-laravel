@@ -24,6 +24,7 @@ class ExportController extends Controller
                 $item->clock_in_short,
                 $item->clock_out_short ?? 'Belum Absen',
                 $item->duration_label,
+                $item->punctuality_status?->value ?? '-',
                 $item->clock_in_status->value,
                 $item->note ?? '-',
             ]);
@@ -32,7 +33,7 @@ class ExportController extends Controller
             "Rekap_Absensi_{$employee->username}.xlsx",
             'LAPORAN REKAP ABSENSI KARYAWAN',
             $employee,
-            ['No', 'Tanggal', 'Jam Masuk', 'Jam Keluar', 'Durasi', 'Status', 'Keterangan'],
+            ['No', 'Tanggal', 'Jam Masuk', 'Jam Keluar', 'Durasi', 'Kehadiran', 'Verifikasi', 'Keterangan'],
             $rows
         );
     }

@@ -24,15 +24,17 @@ class AttendanceController extends Controller
 
         return view('attendance.index', [
             'todayRecord' => $this->attendance->todayFor($user),
+            'availability' => $this->attendance->clockInAvailability($user),
             'summary' => $this->recaps->employeeSummary($user),
         ]);
     }
 
     public function clockIn(Request $request): RedirectResponse
     {
-        $this->attendance->clockIn($request->user());
+        $record = $this->attendance->clockIn($request->user());
+        $label = $record->punctuality_status?->value ?? 'Hadir';
 
-        return to_route('attendance.index')->with('success', 'Absen masuk berhasil dicatat.');
+        return to_route('attendance.index')->with('success', "Absen masuk berhasil dicatat ({$label}).");
     }
 
     public function clockOut(ClockOutRequest $request): RedirectResponse
@@ -62,6 +64,7 @@ class AttendanceController extends Controller
 
     public function updateNote(UpdateAttendanceNoteRequest $request, Attendance $attendance): RedirectResponse
     {
+        abort_unless($attendance->user_id === $request->user()->id, 403);
         $attendance->update($request->validated());
 
         return back()->with('success', 'Keterangan absensi berhasil diperbarui.');

@@ -9,6 +9,7 @@ enum UserRole: string
     case Supervisor = 'supervisor';
     case Manager = 'manajer';
     case GeneralManager = 'general_manager';
+    case Hrd = 'hrd';
     case Director = 'direksi';
     case Owner = 'owner';
 
@@ -19,7 +20,7 @@ enum UserRole: string
             self::Employee => 2,
             self::Supervisor => 3,
             self::Manager => 4,
-            self::GeneralManager => 5,
+            self::GeneralManager, self::Hrd => 5,
             self::Director => 6,
             self::Owner => 7,
         };
@@ -28,11 +29,12 @@ enum UserRole: string
     public function label(): string
     {
         return match ($this) {
-            self::Intern => 'Magang / Intern',
+            self::Intern => 'Magang / PKL',
             self::Employee => 'Karyawan / Pelaksana',
             self::Supervisor => 'Supervisor / Team Lead',
             self::Manager => 'Manajer Divisi',
             self::GeneralManager => 'General Manager / VP',
+            self::Hrd => 'HRD (Human Resources)',
             self::Director => 'Direksi (C-Level)',
             self::Owner => 'Owner / Komisaris',
         };
@@ -44,10 +46,8 @@ enum UserRole: string
             self::Intern => 'neutral',
             self::Employee => 'success',
             self::Supervisor => 'warning',
-            self::Manager => 'info',
-            self::GeneralManager => 'info',
-            self::Director => 'purple',
-            self::Owner => 'purple',
+            self::Manager, self::GeneralManager, self::Hrd => 'info',
+            self::Director, self::Owner => 'purple',
         };
     }
 
@@ -58,7 +58,7 @@ enum UserRole: string
             self::Employee => CareerLevel::Level2,
             self::Supervisor => CareerLevel::Level3,
             self::Manager => CareerLevel::Level4,
-            self::GeneralManager => CareerLevel::Level5,
+            self::GeneralManager, self::Hrd => CareerLevel::Level5,
             self::Director => CareerLevel::Level6,
             self::Owner => CareerLevel::Level7,
         };
@@ -76,7 +76,7 @@ enum UserRole: string
 
     public function isMultiDivisionLeader(): bool
     {
-        return $this === self::GeneralManager;
+        return in_array($this, [self::GeneralManager, self::Hrd], true);
     }
 
     public function isExecutive(): bool
@@ -89,6 +89,21 @@ enum UserRole: string
         return $this->level() >= 3;
     }
 
+    public function isEmployeeManager(): bool
+    {
+        return in_array($this, [self::Hrd, self::Director, self::Owner], true);
+    }
+
+    public function isAttendanceRequired(): bool
+    {
+        return $this !== self::Owner;
+    }
+
+    public function canSubmitLeave(): bool
+    {
+        return $this !== self::Owner;
+    }
+
     public function canManageRole(self $target): bool
     {
         if ($this === self::Owner) {
@@ -97,6 +112,10 @@ enum UserRole: string
 
         if ($this === self::Director) {
             return $target->level() <= 5;
+        }
+
+        if ($this === self::Hrd) {
+            return $target->level() <= 4;
         }
 
         return false;

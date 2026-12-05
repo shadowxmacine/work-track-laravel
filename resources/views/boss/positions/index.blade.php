@@ -1,10 +1,11 @@
 @use('App\Enums\CareerLevel')
 @use('App\Enums\UserRole')
+@use('App\Models\Division')
 
 <x-layouts.app title="Kelola Bidang & Jabatan">
     <x-ui.page-header
-        title="Kelola Bidang Divisi &amp; Jabatan"
-        subtitle="Kelola daftar bidang divisi beserta jenjang jabatan (Level 1–7) untuk seluruh struktur organisasi."
+        title="Kartu Bidang Divisi &amp; Role Jabatan"
+        subtitle="Setiap divisi dikelompokkan dalam kartu per role agar jabatan IT, Accounting, Pemasaran, HRD, Direksi, dan Owner tetap sesuai bidangnya."
     >
         <x-slot:actions>
             <button type="button" class="btn btn-secondary" data-modal-open="create-division-modal">
@@ -19,82 +20,120 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    <x-ui.card>
-        <form method="GET" class="filter-bar justify-between">
-            <x-ui.search-input placeholder="Cari nama jabatan, divisi, atau level..." class="max-w-sm" data-table-search="positions-table" />
+    <form method="GET" class="filter-bar justify-between">
+        <x-ui.search-input placeholder="Cari kartu divisi, role, atau nama jabatan..." class="max-w-sm" data-card-search="division-cards" />
 
-            <select name="division_id" class="form-control !w-auto min-w-60" data-auto-submit>
-                <option value="">Semua Bidang / Divisi</option>
-                @foreach ($divisions as $div)
-                    <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
-                @endforeach
-            </select>
+        <select name="division_id" class="form-control !w-auto min-w-56" data-auto-submit>
+            <option value="">Semua Bidang / Divisi</option>
+            @foreach ($allDivisions as $div)
+                <option value="{{ $div->id }}" @selected((int) $selectedDivisionId === (int) $div->id)>{{ $div->name }}</option>
+            @endforeach
+        </select>
 
-            @if ($selectedDivisionId)
-                <a href="{{ route('boss.positions.index') }}" class="btn btn-secondary btn-sm">Reset</a>
-            @endif
+        <select name="role" class="form-control !w-auto min-w-52" data-auto-submit>
+            <option value="">Semua Role</option>
+            @foreach (UserRole::options() as $val => $label)
+                <option value="{{ $val }}" @selected($selectedRole === $val)>{{ $label }}</option>
+            @endforeach
+        </select>
 
-            <span class="text-xs font-medium text-slate-500 ml-auto">Total: {{ $positions->count() }} jabatan pada {{ $divisions->count() }} divisi</span>
-        </form>
-
-        @if ($positions->isEmpty())
-            <x-ui.empty-state
-                title="Belum ada jabatan"
-                description="Klik tombol Tambah Jabatan untuk membuat jabatan baru pada divisi yang dipilih."
-                guide-title="Struktur Bidang Divisi &amp; Jenjang Jabatan"
-                guide="Tambahkan divisi terlebih dahulu bila diperlukan, lalu klik Tambah Jabatan. Pilihan Role dan Jenjang Level 1–7 akan aktif setelah Anda memilih Bidang / Divisi tujuan."
-            >
-                <button type="button" class="btn btn-primary btn-sm" data-modal-open="create-position-modal">Tambah Jabatan</button>
-            </x-ui.empty-state>
-        @else
-            <div class="table-container">
-                <table id="positions-table" class="data-table">
-                    <thead>
-                        <tr>
-                            <th>No</th>
-                            <th>Bidang / Divisi</th>
-                            <th>Nama Jabatan</th>
-                            <th>Jenjang Level</th>
-                            <th>Role</th>
-                            <th>Pengguna</th>
-                            <th class="text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($positions as $pos)
-                            <tr>
-                                <td>{{ $loop->iteration }}</td>
-                                <td class="font-medium text-slate-800">{{ $pos->division->name }}</td>
-                                <td class="font-semibold text-slate-900">{{ $pos->name }}</td>
-                                <td class="text-xs text-slate-600">{{ $pos->career_level?->shortLabel() ?? '-' }}</td>
-                                <td>
-                                    <x-ui.badge :tone="$pos->role->badgeTone()">{{ $pos->role->label() }}</x-ui.badge>
-                                </td>
-                                <td>{{ $pos->users_count }} akun</td>
-                                <td class="text-right">
-                                    @if ($pos->users_count === 0)
-                                        <form method="POST" action="{{ route('boss.positions.destroy', $pos) }}" data-confirm="Hapus jabatan {{ $pos->name }}?">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-danger btn-sm" title="Hapus Jabatan">
-                                                <x-ui.icon name="trash" class="w-4 h-4" />
-                                            </button>
-                                        </form>
-                                    @else
-                                        <span class="text-xs text-slate-400">Dipakai</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+        @if ($selectedDivisionId || $selectedRole)
+            <a href="{{ route('boss.positions.index') }}" class="btn btn-secondary btn-sm">Reset</a>
         @endif
-    </x-ui.card>
+
+        <span class="text-xs font-medium text-slate-500 ml-auto">
+            {{ $totalPositions }} jabatan pada {{ $divisions->count() }} divisi
+        </span>
+    </form>
+
+    @if ($totalPositions === 0 && $divisions->isEmpty())
+        <x-ui.empty-state
+            title="Belum ada divisi atau jabatan"
+            description="Tambahkan divisi baru lalu tambahkan jabatan sesuai rolenya."
+        />
+    @else
+        <div id="division-cards" class="space-y-6">
+            @foreach ($divisions as $division)
+                @php
+                    $groupedByRole = $division->jobPositions->groupBy(fn ($pos) => $pos->role->value);
+                @endphp
+                <div class="division-card" data-searchable-card>
+                    <div class="division-card-header">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-base font-bold text-slate-900">{{ $division->name }}</h2>
+                                <x-ui.badge tone="info">{{ Division::SCOPES[$division->scope ?? 'operational'] ?? 'Operasional' }}</x-ui.badge>
+                            </div>
+                            @if ($division->description)
+                                <p class="text-xs text-slate-500 mt-0.5">{{ $division->description }}</p>
+                            @endif
+                        </div>
+
+                        <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full ring-1 ring-indigo-100">
+                            {{ $division->jobPositions->count() }} Jabatan Terdaftar
+                        </span>
+                    </div>
+
+                    <div class="p-5">
+                        @if ($division->jobPositions->isEmpty())
+                            <p class="text-xs text-slate-500 italic">Belum ada jabatan yang cocok pada divisi ini.</p>
+                        @else
+                            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                                @foreach ($groupedByRole as $roleValue => $rolePositions)
+                                    @php
+                                        $roleEnum = UserRole::from($roleValue);
+                                    @endphp
+                                    <div class="role-subcard">
+                                        <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                                            <x-ui.badge :tone="$roleEnum->badgeTone()">
+                                                Level {{ $roleEnum->level() }} &bull; {{ $roleEnum->label() }}
+                                            </x-ui.badge>
+                                            <span class="text-[11px] font-medium text-slate-500">{{ $rolePositions->count() }} posisi</span>
+                                        </div>
+
+                                        <ul class="space-y-2">
+                                            @foreach ($rolePositions as $pos)
+                                                <li class="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 border border-slate-100 shadow-2xs">
+                                                    <div class="min-w-0">
+                                                        <p class="text-sm font-medium text-slate-900 truncate">{{ $pos->name }}</p>
+                                                        <p class="text-[11px] text-slate-500">{{ $pos->users_count }} akun aktif</p>
+                                                    </div>
+
+                                                    @if ($pos->users_count === 0)
+                                                        <form method="POST" action="{{ route('boss.positions.destroy', $pos) }}" data-confirm="Hapus jabatan {{ $pos->name }}?">
+                                                            @csrf @method('DELETE')
+                                                            <button type="submit" class="btn btn-danger btn-sm !p-1.5" title="Hapus Jabatan">
+                                                                <x-ui.icon name="trash" class="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Aktif</span>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @endif
 
     <x-ui.modal id="create-division-modal" title="Tambah Bidang / Divisi Baru">
         <form method="POST" action="{{ route('boss.divisions.store') }}" class="space-y-4">
             @csrf
-            <x-form.field name="name" label="Nama Bidang / Divisi" placeholder="Contoh: Marketing & Desain" required />
+            <x-form.field name="name" label="Nama Bidang / Divisi" placeholder="Contoh: Riset & Pengembangan" required />
+            <x-form.field
+                name="scope"
+                label="Kelompok Role yang Diizinkan"
+                type="select"
+                :options="Division::SCOPES"
+                value="operational"
+                required
+            />
             <x-form.field name="description" label="Deskripsi Singkat (Opsional)" placeholder="Cakupan pekerjaan bidang ini..." />
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" data-modal-close class="btn btn-secondary">Batal</button>
@@ -111,14 +150,14 @@
                 <label for="pos_division_id" class="form-label">Pilih Bidang / Divisi</label>
                 <select id="pos_division_id" name="division_id" class="form-control" data-division-select required>
                     <option value="">-- Pilih Divisi Terlebih Dahulu --</option>
-                    @foreach ($divisions as $div)
-                        <option value="{{ $div->id }}">{{ $div->name }}</option>
+                    @foreach ($allDivisions as $div)
+                        <option value="{{ $div->id }}" data-division-scope="{{ $div->scope ?? 'operational' }}">{{ $div->name }}</option>
                     @endforeach
                 </select>
             </div>
 
             <div class="form-group">
-                <label for="pos_role" class="form-label">Tingkat Role</label>
+                <label for="pos_role" class="form-label">Tingkat Role (Otomatis Sesuai Divisi)</label>
                 <select id="pos_role" name="role" class="form-control" data-role-select disabled required>
                     <option value="">-- Pilih Role --</option>
                     @foreach (UserRole::options() as $val => $label)

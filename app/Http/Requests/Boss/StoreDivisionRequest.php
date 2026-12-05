@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Boss;
 
+use App\Models\Division;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreDivisionRequest extends FormRequest
 {
@@ -16,6 +18,7 @@ class StoreDivisionRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100', 'unique:divisions,name'],
             'description' => ['nullable', 'string', 'max:255'],
+            'scope' => ['nullable', 'string', Rule::in(array_keys(Division::SCOPES))],
         ];
     }
 

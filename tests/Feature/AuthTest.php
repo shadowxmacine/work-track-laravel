@@ -32,7 +32,7 @@ class AuthTest extends TestCase
 
     public function test_leaders_and_executives_redirect_to_dashboard_after_login(): void
     {
-        foreach ([UserRole::Supervisor, UserRole::Manager, UserRole::GeneralManager, UserRole::Director, UserRole::Owner] as $role) {
+        foreach ([UserRole::Supervisor, UserRole::Manager, UserRole::GeneralManager, UserRole::Hrd, UserRole::Director, UserRole::Owner] as $role) {
             $user = User::factory()->create([
                 'username' => 'user_'.$role->value,
                 'password' => 'secret123',

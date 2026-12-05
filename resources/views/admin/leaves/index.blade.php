@@ -3,7 +3,7 @@
 <x-layouts.app title="Verifikasi Cuti">
     <x-ui.page-header
         title="Verifikasi Pengajuan Cuti Karyawan"
-        subtitle="Periksa validitas cuti karyawan. Pengajuan yang dinyatakan valid akan diteruskan ke Boss untuk keputusan akhir."
+        subtitle="Periksa validitas cuti karyawan. Anda juga dapat membuka kembali akses absensi staf yang terkunci akibat cuti &gt; 7 hari."
     />
 
     <x-ui.card>
@@ -19,7 +19,7 @@
                             <th>Alasan &amp; Lampiran</th>
                             <th>Status</th>
                             <th>Catatan</th>
-                            <th class="text-right">Aksi Admin</th>
+                            <th class="text-right">Aksi Admin / Buka Absen</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -35,11 +35,17 @@
                                     </div>
                                 </td>
                                 <td class="whitespace-nowrap">
-                                    <p class="font-medium text-slate-900">{{ $leave->leave_type->value }}</p>
+                                    <p class="font-medium text-slate-900">{{ $leave->display_category }}</p>
                                     <p class="text-xs text-slate-500">{{ $leave->date_range }} ({{ $leave->days_count }} hari)</p>
+                                    @if ($leave->exceeds_limit)
+                                        <x-ui.badge tone="warning">Melebihi Batas Hari</x-ui.badge>
+                                    @endif
                                 </td>
                                 <td class="max-w-xs text-xs space-y-1">
                                     <p>{{ $leave->reason }}</p>
+                                    @if ($leave->special_note)
+                                        <p class="text-indigo-700 font-medium">Ket. Khusus: {{ $leave->special_note }}</p>
+                                    @endif
                                     @if ($leave->attachment_url)
                                         <x-ui.file-button :url="$leave->attachment_url" :path="$leave->attachment" label="Buka Lampiran" title="Lampiran Pengajuan Cuti" />
                                     @endif
@@ -51,8 +57,18 @@
                                     {{ $leave->admin_note ?: ($leave->boss_note ?: '-') }}
                                 </td>
                                 <td class="text-right whitespace-nowrap">
-                                    @if ($leave->status === LeaveStatus::PendingAdmin)
-                                        <div class="inline-flex items-center gap-1.5">
+                                    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                        @if ($leave->user->attendance_locked_reason)
+                                            <form method="POST" action="{{ route('admin.recaps.unlock', $leave->user) }}" data-confirm="Konfirmasi buka akses absensi untuk {{ $leave->user->name }}?">
+                                                @csrf
+                                                <button type="submit" class="btn btn-warning btn-sm" title="Buka Kunci Absensi">
+                                                    <x-ui.icon name="unlock" class="w-4 h-4" />
+                                                    Buka Absen
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        @if ($leave->status === LeaveStatus::PendingAdmin)
                                             <button
                                                 type="button"
                                                 class="btn btn-success btn-sm"
@@ -75,10 +91,10 @@
                                                 <x-ui.icon name="x" class="w-4 h-4" />
                                                 Tolak
                                             </button>
-                                        </div>
-                                    @else
-                                        <span class="text-xs text-slate-400">Sudah diproses</span>
-                                    @endif
+                                        @elseif (! $leave->user->attendance_locked_reason)
+                                            <span class="text-xs text-slate-400">Sudah diproses</span>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

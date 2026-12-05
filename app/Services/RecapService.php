@@ -18,7 +18,7 @@ class RecapService
     public function employeeSummary(User $user): array
     {
         $monthPrefix = now()->format('Y-m');
-        $attendances = $user->attendances()->forMonth($monthPrefix, 'work_date')->get();
+        $attendances = $user->attendances()->forMonth($monthPrefix, 'work_date')->whereNotNull('clock_in')->get();
         $todayRecord = $user->attendances()->whereDate('work_date', today())->first();
 
         return [
@@ -47,9 +47,9 @@ class RecapService
             'total_employees' => $subordinateIds !== null
                 ? $subordinateIds->count()
                 : User::whereNotIn('role', [UserRole::Owner->value, UserRole::Director->value])->count(),
-            'today_present' => $scopeSub(Attendance::whereDate('work_date', today()))->count(),
+            'today_present' => $scopeSub(Attendance::whereDate('work_date', today())->whereNotNull('clock_in'))->count(),
             'today_pending' => $scopeSub(
-                Attendance::whereDate('work_date', today())->where('clock_in_status', AttendanceStatus::Pending)
+                Attendance::whereDate('work_date', today())->whereNotNull('clock_in')->where('clock_in_status', AttendanceStatus::Pending)
             )->count(),
             'active_tasks' => $scopeSub(Task::where('status', ActivityStatus::Process))->count(),
             'completed_tasks' => $scopeSub(Task::where('status', ActivityStatus::Completed))->count(),

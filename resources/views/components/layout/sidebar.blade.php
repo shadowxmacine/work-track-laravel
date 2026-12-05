@@ -1,35 +1,44 @@
 @php
     $user = auth()->user();
-    $canApproveInitialLeave = in_array($user->role->value, ['manajer', 'general_manager'], true);
+    $canVerifyLeave = in_array($user->role->value, ['manajer', 'general_manager', 'hrd'], true);
+    $canAssignTask = in_array($user->role->value, ['supervisor', 'manajer', 'general_manager'], true);
+    $canAssignOvertime = in_array($user->role->value, ['manajer', 'general_manager'], true);
+
+    $employeeMenuLabel = match (true) {
+        $user->isBoss() => 'Data Akun & Jabatan',
+        $user->isHrd() => 'Kelola Staf & Profil (HRD)',
+        default => 'Data Tim',
+    };
 
     $sections = collect([
         [
             'title' => 'Utama & Presensi',
             'items' => [
                 ['label' => 'Dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'icon' => 'home', 'show' => true],
-                ['label' => 'Absen Harian', 'route' => 'attendance.index', 'pattern' => 'attendance.index', 'icon' => 'check-circle', 'show' => true],
-                ['label' => 'Rekap Absen Saya', 'route' => 'attendance.history', 'pattern' => 'attendance.history', 'icon' => 'calendar', 'show' => true],
+                ['label' => 'Absen Harian', 'route' => 'attendance.index', 'pattern' => 'attendance.index', 'icon' => 'check-circle', 'show' => $user->isAttendanceRequired()],
+                ['label' => 'Rekap Absen Saya', 'route' => 'attendance.history', 'pattern' => 'attendance.history', 'icon' => 'calendar', 'show' => $user->isAttendanceRequired()],
             ],
         ],
         [
-            'title' => 'Ruang Kerja',
+            'title' => 'Ruang Kerja & Klien',
             'items' => [
+                ['label' => 'Brief & Tugas Klien', 'route' => 'briefs.index', 'pattern' => 'briefs.*', 'icon' => 'briefcase', 'show' => true],
                 ['label' => 'Tugas Atasan', 'route' => 'tasks.index', 'pattern' => 'tasks.*', 'icon' => 'clipboard', 'show' => $user->role->level() <= 4],
                 ['label' => 'Rekap Aktivitas', 'route' => 'activity.index', 'pattern' => 'activity.index', 'icon' => 'document', 'show' => $user->role->level() <= 4],
-                ['label' => 'Ajukan Cuti', 'route' => 'leaves.index', 'pattern' => 'leaves.*', 'icon' => 'calendar', 'show' => $user->role->level() <= 5],
+                ['label' => $user->isDirector() ? 'Izin / Info Cuti' : 'Ajukan Cuti', 'route' => 'leaves.index', 'pattern' => 'leaves.*', 'icon' => 'calendar', 'show' => $user->role->canSubmitLeave()],
             ],
         ],
         [
             'title' => 'Manajemen & Eksekutif',
             'items' => [
-                ['label' => 'Beri Tugas', 'route' => 'admin.tasks.index', 'pattern' => 'admin.tasks.*', 'icon' => 'clipboard', 'show' => $user->isManager()],
-                ['label' => 'Beri Lembur', 'route' => 'admin.overtimes.index', 'pattern' => 'admin.overtimes.*', 'icon' => 'clock', 'show' => $canApproveInitialLeave],
-                ['label' => 'Verifikasi Cuti', 'route' => 'admin.leaves.index', 'pattern' => 'admin.leaves.*', 'icon' => 'check-circle', 'show' => $canApproveInitialLeave],
+                ['label' => 'Beri Tugas', 'route' => 'admin.tasks.index', 'pattern' => 'admin.tasks.*', 'icon' => 'clipboard', 'show' => $canAssignTask],
+                ['label' => 'Beri Lembur', 'route' => 'admin.overtimes.index', 'pattern' => 'admin.overtimes.*', 'icon' => 'clock', 'show' => $canAssignOvertime],
+                ['label' => 'Verifikasi Cuti', 'route' => 'admin.leaves.index', 'pattern' => 'admin.leaves.*', 'icon' => 'check-circle', 'show' => $canVerifyLeave],
                 ['label' => 'Persetujuan Cuti', 'route' => 'boss.leaves.index', 'pattern' => 'boss.leaves.*', 'icon' => 'check-circle', 'show' => $user->isBoss()],
                 ['label' => 'Pantau Tugas', 'route' => 'boss.tasks.index', 'pattern' => 'boss.tasks.*', 'icon' => 'clipboard', 'show' => $user->isBoss()],
                 ['label' => 'Bidang & Jabatan', 'route' => 'boss.positions.index', 'pattern' => ['boss.positions.*', 'boss.divisions.*'], 'icon' => 'plus', 'show' => $user->isBoss()],
                 ['label' => 'Rekap Tim', 'route' => 'admin.recaps.index', 'pattern' => 'admin.recaps.*', 'icon' => 'document', 'show' => $user->isAdmin()],
-                ['label' => $user->isBoss() ? 'Data Akun & Jabatan' : 'Data Tim', 'route' => 'admin.employees.index', 'pattern' => 'admin.employees.*', 'icon' => 'users', 'show' => $user->isAdmin()],
+                ['label' => $employeeMenuLabel, 'route' => 'admin.employees.index', 'pattern' => 'admin.employees.*', 'icon' => 'users', 'show' => $user->isAdmin()],
             ],
         ],
     ])->map(function (array $section) {
@@ -40,7 +49,7 @@
 @endphp
 
 <aside class="app-sidebar" data-sidebar>
-    <div class="h-16 px-5 flex items-center gap-3 border-b border-white/10">
+    <div class="h-16 px-5 flex items-center gap-3 border-b border-white/10 shrink-0">
         <x-ui.brand-mark />
         <div class="min-w-0">
             <p class="text-sm font-bold text-white tracking-tight truncate">{{ config('app.name') }}</p>
@@ -48,7 +57,7 @@
         </div>
     </div>
 
-    <div class="px-4 py-4 border-b border-white/10">
+    <div class="px-4 py-4 border-b border-white/10 shrink-0">
         <div class="flex items-center gap-3 rounded-2xl bg-white/6 px-3 py-2.5 ring-1 ring-white/10">
             <x-ui.avatar :user="$user" class="!border-indigo-400/30 !bg-indigo-500/25 !text-indigo-200" />
             <div class="min-w-0">
@@ -75,7 +84,7 @@
         @endforeach
     </nav>
 
-    <div class="p-3 border-t border-white/10">
+    <div class="p-3 border-t border-white/10 shrink-0">
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="nav-link w-full text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 cursor-pointer">

@@ -1,7 +1,7 @@
 <x-layouts.app title="Dashboard">
     <x-ui.page-header
         :title="'Halo, ' . auth()->user()->name"
-        subtitle="Ringkasan absensi hari ini, tugas dari manajer, dan pengajuan cuti Anda."
+        subtitle="Ringkasan absensi hari ini, tugas dari atasan, dan pengajuan cuti Anda."
     >
         <x-slot:actions>
             <a href="{{ route('attendance.index') }}" class="btn btn-primary">
@@ -11,6 +11,16 @@
         </x-slot:actions>
     </x-ui.page-header>
 
+    @if (! $availability['allowed'] && (! $summary['today_attendance'] || ! $summary['today_attendance']->clock_in))
+        <div class="alert-banner alert-danger">
+            <div class="flex items-center gap-2.5">
+                <x-ui.icon name="lock" class="w-5 h-5 shrink-0" />
+                <span>{{ $availability['reason'] }}</span>
+            </div>
+            <a href="{{ route('attendance.index') }}" class="btn btn-secondary btn-sm">Detail</a>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-ui.stat-card label="Kehadiran Bulan Ini" :value="$summary['month_attendance_count'] . ' Hari'" icon="calendar" tone="violet" tooltip="Jumlah hari masuk kerja tercatat bulan ini" />
         <x-ui.stat-card label="Total Jam Kerja Pada Hari Ini" :value="$summary['today_work_hours']" icon="clock" tone="emerald" tooltip="Akumulasi durasi kerja hari ini" />
@@ -19,13 +29,13 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-ui.card title="Tugas dari Manajer">
+        <x-ui.card title="Tugas dari Atasan">
             <x-slot:actions>
                 <a href="{{ route('tasks.index') }}" class="btn btn-secondary btn-sm">Semua Tugas</a>
             </x-slot:actions>
 
             @if ($activeTasks->isEmpty())
-                <x-ui.empty-state title="Belum ada tugas" description="Tugas yang diberikan oleh manajer akan muncul di sini." />
+                <x-ui.empty-state title="Belum ada tugas" description="Tugas yang diberikan oleh manajer/supervisor akan muncul di sini." />
             @else
                 <div class="space-y-3">
                     @foreach ($activeTasks as $task)
@@ -87,7 +97,8 @@
                             <th>Masuk</th>
                             <th>Keluar</th>
                             <th>Durasi</th>
-                            <th>Status</th>
+                            <th>Ketepatan</th>
+                            <th>Verifikasi</th>
                             <th>Keterangan</th>
                         </tr>
                     </thead>
@@ -98,6 +109,13 @@
                                 <td>{{ $item->clock_in_short }}</td>
                                 <td>{{ $item->clock_out_short ?? 'Belum Absen' }}</td>
                                 <td>{{ $item->duration_label }}</td>
+                                <td>
+                                    @if ($item->punctuality_status)
+                                        <x-ui.badge :tone="$item->punctuality_status->badgeTone()">{{ $item->punctuality_status->value }}</x-ui.badge>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
                                 <td>
                                     <x-ui.badge :tone="$item->clock_in_status->badgeTone()">
                                         {{ $item->clock_in_status->value }}

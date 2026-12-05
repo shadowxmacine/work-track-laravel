@@ -12,6 +12,7 @@ trait ValidatesDivisionPosition
     protected function divisionPositionRules(): array
     {
         return [
+            'gender' => ['sometimes', 'nullable', Rule::in(['L', 'P'])],
             'role' => ['required', Rule::enum(UserRole::class)],
             'division_id' => ['required', 'exists:divisions,id'],
             'job_position_id' => ['required', 'exists:job_positions,id'],
@@ -36,7 +37,7 @@ trait ValidatesDivisionPosition
                     }
                 }
 
-                $position = JobPosition::find($this->integer('job_position_id'));
+                $position = JobPosition::with('division')->find($this->integer('job_position_id'));
                 if (! $position) {
                     return;
                 }
@@ -45,6 +46,14 @@ trait ValidatesDivisionPosition
                     $validator->errors()->add(
                         'job_position_id',
                         'Jabatan pekerjaan harus sesuai dengan Role dan Bidang Divisi yang dipilih.'
+                    );
+                }
+
+                $targetRole = UserRole::tryFrom((string) $roleValue);
+                if ($targetRole && $position->division && ! $position->division->allowsRole($targetRole)) {
+                    $validator->errors()->add(
+                        'role',
+                        "Role {$targetRole->label()} tidak diperbolehkan pada bidang {$position->division->name}."
                     );
                 }
             },

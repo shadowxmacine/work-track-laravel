@@ -23,12 +23,18 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'username' => fake()->unique()->userName(),
             'email' => fake()->unique()->safeEmail(),
+            'gender' => 'L',
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'role' => UserRole::Employee,
             'job_title' => 'Full-Stack Developer',
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function female(): static
+    {
+        return $this->state(fn () => ['gender' => 'P']);
     }
 
     public function owner(?Division $division = null, ?JobPosition $position = null): static
@@ -61,6 +67,17 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function hrd(?Division $division = null, ?JobPosition $position = null): static
+    {
+        return $this->state(fn () => [
+            'role' => UserRole::Hrd,
+            'gender' => 'P',
+            'division_id' => $division?->id,
+            'job_position_id' => $position?->id,
+            'job_title' => $position?->name ?? 'HRD Manager',
+        ]);
+    }
+
     public function manager(): static
     {
         return $this->state(fn () => [
@@ -81,7 +98,7 @@ class UserFactory extends Factory
     {
         return $this->state(fn () => [
             'role' => UserRole::Intern,
-            'job_title' => 'Intern / Trainee Developer',
+            'job_title' => 'Intern / Magang',
         ]);
     }
 

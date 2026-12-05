@@ -4,11 +4,14 @@ namespace Database\Seeders;
 
 use App\Enums\ActivityStatus;
 use App\Enums\AttendanceStatus;
+use App\Enums\ClientBriefStatus;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
+use App\Enums\PunctualityStatus;
 use App\Enums\TaskPriority;
 use App\Models\Activity;
 use App\Models\Attendance;
+use App\Models\ClientBrief;
 use App\Models\Leave;
 use App\Models\Overtime;
 use App\Models\Task;
@@ -20,12 +23,14 @@ class DemoSeeder extends Seeder
     public function run(): void
     {
         $ceo = User::where('username', 'direksi')->first();
+        $gm = User::where('username', 'gm')->first();
         $pm = User::where('username', 'manajer')->first();
         $spv = User::where('username', 'supervisor')->first();
         $accMgr = User::where('username', 'manajer_accounting')->first();
         $dev = User::where('username', 'karyawan')->first();
         $intern = User::where('username', 'magang')->first();
         $accStaff = User::where('username', 'karyawan_accounting')->first();
+        $mktStaff = User::where('username', 'pemasaran')->first();
 
         if (! $dev || ! $pm) {
             return;
@@ -38,6 +43,7 @@ class DemoSeeder extends Seeder
             ['user_id' => $dev->id, 'work_date' => $twoDaysAgo],
             [
                 'clock_in' => '08:05:00',
+                'punctuality_status' => PunctualityStatus::OnTime,
                 'clock_in_status' => AttendanceStatus::Approved,
                 'clock_out' => '17:10:00',
                 'clock_out_status' => AttendanceStatus::Approved,
@@ -48,7 +54,8 @@ class DemoSeeder extends Seeder
         Attendance::updateOrCreate(
             ['user_id' => $dev->id, 'work_date' => $yesterday],
             [
-                'clock_in' => '08:00:00',
+                'clock_in' => '08:40:00',
+                'punctuality_status' => PunctualityStatus::Present,
                 'clock_in_status' => AttendanceStatus::Pending,
                 'clock_out' => '17:30:00',
                 'clock_out_status' => AttendanceStatus::Pending,
@@ -60,7 +67,8 @@ class DemoSeeder extends Seeder
             Attendance::updateOrCreate(
                 ['user_id' => $intern->id, 'work_date' => $yesterday],
                 [
-                    'clock_in' => '08:10:00',
+                    'clock_in' => '09:15:00',
+                    'punctuality_status' => PunctualityStatus::Late,
                     'clock_in_status' => AttendanceStatus::Pending,
                     'clock_out' => '16:45:00',
                     'clock_out_status' => AttendanceStatus::Pending,
@@ -74,6 +82,7 @@ class DemoSeeder extends Seeder
                 ['user_id' => $accStaff->id, 'work_date' => $yesterday],
                 [
                     'clock_in' => '08:15:00',
+                    'punctuality_status' => PunctualityStatus::OnTime,
                     'clock_in_status' => AttendanceStatus::Pending,
                     'clock_out' => '17:00:00',
                     'clock_out_status' => AttendanceStatus::Pending,
@@ -158,6 +167,53 @@ class DemoSeeder extends Seeder
             ]);
         }
 
+        if ($mktStaff && ClientBrief::count() === 0) {
+            ClientBrief::create([
+                'client_name' => 'PT Nusantara Logistik',
+                'client_contact' => 'Bpk. Gunawan (0812-3456-7890)',
+                'title' => 'Portal Tracking Armada & Dashboard Operasional',
+                'description' => 'Klien menyepakati pembangunan modul pelacakan armada real-time lengkap dengan laporan harian ekspor Excel.',
+                'priority' => TaskPriority::High,
+                'start_date' => today()->toDateString(),
+                'due_date' => now()->addDays(14)->toDateString(),
+                'created_by' => $mktStaff->id,
+                'status' => ClientBriefStatus::PendingGm,
+            ]);
+
+            if ($gm && $pm && $spv) {
+                $routedBrief = ClientBrief::create([
+                    'client_name' => 'CV Bintang Retail',
+                    'client_contact' => 'Ibu Sinta (sinta@bintangretail.id)',
+                    'title' => 'Integrasi Invoice Pembayaran Klien',
+                    'description' => 'Hasil konsultasi pemasaran: integrasi invoice otomatis & notifikasi tempo tagihan.',
+                    'priority' => TaskPriority::Medium,
+                    'start_date' => $yesterday,
+                    'due_date' => now()->addDays(7)->toDateString(),
+                    'created_by' => $mktStaff->id,
+                    'gm_id' => $gm->id,
+                    'gm_note' => 'Setuju dikerjakan tim Engineering sesuai tenggat minggu depan.',
+                    'division_id' => $pm->division_id,
+                    'manager_id' => $pm->id,
+                    'manager_note' => 'Delegasikan implementasi ke Tech Lead & tim Full-Stack.',
+                    'supervisor_id' => $spv->id,
+                    'supervisor_note' => 'Ditugaskan ke Full-Stack Developer untuk eksekusi.',
+                    'status' => ClientBriefStatus::AssignedToStaff,
+                ]);
+
+                Task::create([
+                    'user_id' => $dev->id,
+                    'assigned_by' => $spv->id,
+                    'client_brief_id' => $routedBrief->id,
+                    'title' => '[Klien: CV Bintang Retail] Integrasi Invoice Pembayaran Klien',
+                    'description' => 'Sesuai kesepakatan pemasaran & arahan GM/Manajer: integrasikan modul invoice otomatis.',
+                    'priority' => TaskPriority::Medium,
+                    'start_date' => $yesterday,
+                    'due_date' => now()->addDays(7)->toDateString(),
+                    'status' => ActivityStatus::Process,
+                ]);
+            }
+        }
+
         if ($dev->overtimes()->count() === 0) {
             Overtime::create([
                 'user_id' => $dev->id,
@@ -174,9 +230,11 @@ class DemoSeeder extends Seeder
             Leave::create([
                 'user_id' => $dev->id,
                 'leave_type' => LeaveType::Annual,
+                'leave_detail' => 'Cuti Tahunan Reguler',
                 'start_date' => now()->addDays(7)->toDateString(),
                 'end_date' => now()->addDays(8)->toDateString(),
                 'days_count' => 2,
+                'exceeds_limit' => false,
                 'reason' => 'Keperluan acara keluarga di luar kota.',
                 'status' => LeaveStatus::PendingBoss,
                 'verified_by' => $pm->id,

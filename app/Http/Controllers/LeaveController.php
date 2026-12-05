@@ -34,9 +34,12 @@ class LeaveController extends Controller
             $request->file('attachment')
         );
 
-        $message = $leave->status === LeaveStatus::PendingBoss
-            ? 'Pengajuan cuti berhasil dikirim dan langsung menunggu persetujuan Direksi / Owner.'
-            : 'Pengajuan cuti berhasil dikirim dan menunggu pengecekan Admin.';
+        $message = match (true) {
+            $leave->is_director_notice => 'Izin / pemberitahuan cuti Direksi berhasil dikirimkan kepada Owner.',
+            $leave->exceeds_limit => 'Pengajuan cuti dikirim. Karena melebihi batas hari maksimal, akses absensi Anda dikunci sementara hingga dibuka Manajer / HRD.',
+            $leave->status === LeaveStatus::PendingBoss => 'Pengajuan cuti berhasil dikirim dan langsung menunggu persetujuan Direksi / Owner.',
+            default => 'Pengajuan cuti berhasil dikirim dan menunggu pengecekan Admin.',
+        };
 
         return to_route('leaves.index')->with('success', $message);
     }

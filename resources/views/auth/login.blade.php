@@ -16,8 +16,8 @@
 
             <div class="space-y-2.5 text-xs">
                 <div class="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 space-y-1">
-                    <p class="font-semibold text-white">Struktur 7 Level PT &amp; 9 Divisi</p>
-                    <p class="text-indigo-100/80">Magang hingga Owner terhubung dalam alur wewenang yang jelas.</p>
+                    <p class="font-semibold text-white">Struktur 7 Level PT &amp; 10 Divisi</p>
+                    <p class="text-indigo-100/80">Magang / PKL hingga Owner terhubung dalam alur wewenang, HRD &amp; brief klien yang jelas.</p>
                 </div>
                 <div class="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 space-y-1">
                     <p class="font-semibold text-white">Progres Harian &amp; Lampiran Cepat</p>

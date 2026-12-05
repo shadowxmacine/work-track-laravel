@@ -3,26 +3,36 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityStatus;
+use App\Enums\ClientBriefStatus;
 use App\Enums\LeaveStatus;
 use App\Models\Attendance;
+use App\Models\ClientBrief;
 use App\Models\Leave;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\AttendanceService;
 use App\Services\RecapService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly RecapService $recaps) {}
+    public function __construct(
+        private readonly RecapService $recaps,
+        private readonly AttendanceService $attendance,
+    ) {}
 
     public function __invoke(Request $request): View
     {
         $user = $request->user();
+        $alphaAlerts = $this->attendance->alphaAlertsFor($user);
+        $lockedLeaveStaff = $this->attendance->lockedLeaveStaffFor($user);
 
         if ($user->isBoss()) {
             return view('dashboard.boss', [
                 'summary' => $this->recaps->managementSummary($user),
+                'alphaAlerts' => $alphaAlerts,
+                'lockedLeaveStaff' => $lockedLeaveStaff,
                 'todayAttendances' => Attendance::with(['user.division', 'user.jobPosition'])
                     ->whereDate('work_date', today())
                     ->latest('clock_in')
@@ -40,9 +50,17 @@ class DashboardController extends Controller
 
         if ($user->isManager()) {
             $subordinateIds = User::subordinatesOf($user)->pluck('id');
+            $pendingBriefsCount = ClientBrief::query()
+                ->when($user->isGeneralManager(), fn ($q) => $q->where('status', ClientBriefStatus::PendingGm))
+                ->when($user->role->value === 'manajer', fn ($q) => $q->where('status', ClientBriefStatus::PendingManager)->where('manager_id', $user->id))
+                ->when($user->role->value === 'supervisor', fn ($q) => $q->where('status', ClientBriefStatus::PendingSupervisor)->where('supervisor_id', $user->id))
+                ->count();
 
             return view('dashboard.index', [
                 'summary' => $this->recaps->managementSummary($user),
+                'alphaAlerts' => $alphaAlerts,
+                'lockedLeaveStaff' => $lockedLeaveStaff,
+                'pendingBriefsCount' => $pendingBriefsCount,
                 'todayAttendances' => Attendance::with(['user.division', 'user.jobPosition'])
                     ->whereIn('user_id', $subordinateIds)
                     ->whereDate('work_date', today())
@@ -65,6 +83,7 @@ class DashboardController extends Controller
 
         return view('dashboard.employee', [
             'summary' => $this->recaps->employeeSummary($user),
+            'availability' => $this->attendance->clockInAvailability($user),
             'recentAttendances' => $user->attendances()->latest('work_date')->limit(5)->get(),
             'activeTasks' => $user->tasks()
                 ->with('assigner')

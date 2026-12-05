@@ -18,16 +18,19 @@ class EmployeeAndExportTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_and_direksi_hierarchy_rules_on_accounts_and_positions(): void
+    public function test_owner_direksi_and_hrd_hierarchy_and_division_role_rules(): void
     {
         Storage::fake('public');
-        $direksiDiv = Division::create(['name' => 'Direksi', 'slug' => 'direksi']);
-        $accDiv = Division::create(['name' => 'Accounting & Keuangan', 'slug' => 'accounting-keuangan']);
+        $ownerDiv = Division::create(['name' => 'Komisaris', 'slug' => 'komisaris', 'scope' => 'owner']);
+        $direksiDiv = Division::create(['name' => 'Direksi', 'slug' => 'direksi', 'scope' => 'direksi']);
+        $hrDiv = Division::create(['name' => 'HR & Operasional', 'slug' => 'hr-operasional', 'scope' => 'management_hr']);
+        $accDiv = Division::create(['name' => 'Accounting & Keuangan', 'slug' => 'accounting-keuangan', 'scope' => 'operational']);
 
-        $owner = User::factory()->owner()->create();
+        $owner = User::factory()->owner($ownerDiv)->create();
         $direksi = User::factory()->boss($direksiDiv)->create();
+        $hrd = User::factory()->hrd($hrDiv)->create();
 
-        // Owner creates Director & Manager & Employee positions with matching CareerLevel
+        // Owner creates Director, HRD, Manager & Employee positions with matching scopes
         $this->actingAs($owner)
             ->post(route('boss.positions.store'), [
                 'division_id' => $direksiDiv->id,
@@ -36,6 +39,25 @@ class EmployeeAndExportTest extends TestCase
                 'name' => 'Direktur Keuangan (CFO)',
             ])
             ->assertRedirect();
+
+        $this->actingAs($owner)
+            ->post(route('boss.positions.store'), [
+                'division_id' => $hrDiv->id,
+                'role' => UserRole::Hrd->value,
+                'career_level' => CareerLevel::Level5->value,
+                'name' => 'HRD People Operations',
+            ])
+            ->assertRedirect();
+
+        // Owner CANNOT assign Director/Owner position into Accounting operational division
+        $this->actingAs($owner)
+            ->post(route('boss.positions.store'), [
+                'division_id' => $accDiv->id,
+                'role' => UserRole::Director->value,
+                'career_level' => CareerLevel::Level6->value,
+                'name' => 'Direktur Nyasar',
+            ])
+            ->assertSessionHasErrors('role');
 
         $this->actingAs($owner)
             ->post(route('boss.positions.store'), [
@@ -55,11 +77,20 @@ class EmployeeAndExportTest extends TestCase
             ])
             ->assertRedirect();
 
+        // Card-based Boss positions page renders cards per division & role
+        $this->actingAs($owner)
+            ->get(route('boss.positions.index'))
+            ->assertOk()
+            ->assertSee('division-card')
+            ->assertSee('role-subcard')
+            ->assertSee('Manajer Accounting');
+
         $cfoPos = JobPosition::where('name', 'Direktur Keuangan (CFO)')->firstOrFail();
         $mgrAccPos = JobPosition::where('name', 'Manajer Accounting')->firstOrFail();
         $staffAccPos = JobPosition::where('name', 'Staff Accounting')->firstOrFail();
+        $hrdPos = JobPosition::where('name', 'HRD People Operations')->firstOrFail();
 
-        // Direksi CANNOT appoint another Direksi (only Owner can per PDF)
+        // Direksi CANNOT appoint another Direksi (only Owner can)
         $this->actingAs($direksi)
             ->post(route('admin.employees.store'), [
                 'name' => 'Calon CFO',
@@ -85,13 +116,26 @@ class EmployeeAndExportTest extends TestCase
             ])
             ->assertRedirect();
 
-        // Direksi CAN create Accounting Staff account
+        // HRD CAN hire L1-4 Staff with gender & profile, edit, and fire staff; CANNOT hire L5 HRD/GM or L6 Direksi
+        $this->actingAs($hrd)
+            ->post(route('admin.employees.store'), [
+                'name' => 'Calon HRD Lain',
+                'username' => 'hrd_lain',
+                'email' => 'hrd2@example.com',
+                'password' => 'secret123',
+                'role' => UserRole::Hrd->value,
+                'division_id' => $hrDiv->id,
+                'job_position_id' => $hrdPos->id,
+            ])
+            ->assertSessionHasErrors('role');
+
         $avatar = UploadedFile::fake()->image('profil.jpg');
-        $this->actingAs($direksi)
+        $this->actingAs($hrd)
             ->post(route('admin.employees.store'), [
                 'name' => 'Siti Aminah',
                 'username' => 'siti',
                 'email' => 'siti@example.com',
+                'gender' => 'P',
                 'password' => 'secret123',
                 'role' => UserRole::Employee->value,
                 'division_id' => $accDiv->id,
@@ -101,16 +145,18 @@ class EmployeeAndExportTest extends TestCase
             ->assertRedirect();
 
         $siti = User::where('username', 'siti')->firstOrFail();
+        $this->assertSame('P', $siti->gender);
         $this->assertSame('Staff Accounting', $siti->job_title);
         Storage::disk('public')->assertExists($siti->avatar);
 
-        // Update Siti to Manager Accounting without changing password
+        // HRD updates Siti's profile to Manager Accounting without changing password
         $oldHash = $siti->password;
-        $this->actingAs($direksi)
+        $this->actingAs($hrd)
             ->put(route('admin.employees.update', $siti), [
                 'name' => 'Siti Updated',
                 'username' => 'siti',
                 'email' => 'siti@example.com',
+                'gender' => 'P',
                 'password' => '',
                 'role' => UserRole::Manager->value,
                 'division_id' => $accDiv->id,
@@ -120,15 +166,21 @@ class EmployeeAndExportTest extends TestCase
 
         $this->assertSame($oldHash, $siti->fresh()->password);
         $this->assertSame('Manajer Accounting', $siti->fresh()->job_title);
+
+        // HRD cannot delete Direksi, but CAN fire/delete L4 Siti
+        $this->actingAs($hrd)->delete(route('admin.employees.destroy', $direksi))->assertForbidden();
+        $this->actingAs($hrd)->delete(route('admin.employees.destroy', $siti))->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $siti->id]);
     }
 
-    public function test_division_isolation_and_seven_role_permissions(): void
+    public function test_division_isolation_and_role_permissions(): void
     {
         $itDiv = Division::create(['name' => 'IT', 'slug' => 'it']);
         $accDiv = Division::create(['name' => 'Accounting', 'slug' => 'accounting']);
 
         $owner = User::factory()->owner()->create();
         $gm = User::factory()->generalManager()->create();
+        $hrd = User::factory()->hrd()->create();
         $pm = User::factory()->manager()->inDivision($itDiv)->create();
         $spv = User::factory()->supervisor()->inDivision($itDiv)->create();
         $itEmp = User::factory()->inDivision($itDiv)->create(['name' => 'Budi IT']);
@@ -148,12 +200,14 @@ class EmployeeAndExportTest extends TestCase
             ->assertSee('Budi IT')
             ->assertDontSee('Siti Acc');
 
-        // GM oversees both divisions
-        $this->actingAs($gm)
-            ->get(route('admin.employees.index'))
-            ->assertOk()
-            ->assertSee('Budi IT')
-            ->assertSee('Siti Acc');
+        // GM & HRD oversee both divisions
+        foreach ([$gm, $hrd] as $l5) {
+            $this->actingAs($l5)
+                ->get(route('admin.employees.index'))
+                ->assertOk()
+                ->assertSee('Budi IT')
+                ->assertSee('Siti Acc');
+        }
 
         // Supervisor can assign tasks, CANNOT assign overtime or verify leaves
         $this->actingAs($spv)->get(route('admin.tasks.index'))->assertOk();

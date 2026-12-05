@@ -11,7 +11,7 @@ class StoreEmployeeRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->isSuperAdmin() ?? false;
+        return $this->user()?->isEmployeeManager() ?? false;
     }
 
     public function rules(): array
@@ -31,7 +31,7 @@ class StoreEmployeeRequest extends FormRequest
             'username.unique' => 'Username sudah terdaftar. Gunakan username lain.',
             'email.unique' => 'Email sudah terdaftar. Gunakan email lain.',
             'password.min' => 'Password minimal 6 karakter.',
-            'division_id.required' => 'Bidang divisi wajib dipilih untuk Manajer dan Karyawan.',
+            'division_id.required' => 'Bidang divisi wajib dipilih untuk karyawan dan pimpinan.',
             'job_position_id.required' => 'Jabatan pekerjaan wajib dipilih sesuai bidangnya.',
             'avatar.image' => 'Foto profil harus berupa gambar (JPG, PNG, WEBP).',
         ];

@@ -12,7 +12,7 @@ class UpdateEmployeeRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->isSuperAdmin() ?? false;
+        return $this->user()?->isEmployeeManager() ?? false;
     }
 
     public function rules(): array
@@ -31,7 +31,7 @@ class UpdateEmployeeRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'division_id.required' => 'Bidang divisi wajib dipilih untuk Manajer dan Karyawan.',
+            'division_id.required' => 'Bidang divisi wajib dipilih untuk karyawan dan pimpinan.',
             'job_position_id.required' => 'Jabatan pekerjaan wajib dipilih sesuai bidangnya.',
         ];
     }

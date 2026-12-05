@@ -6,7 +6,7 @@
     .app-sidebar {
         @apply fixed inset-y-0 left-0 z-40 w-68 bg-gradient-to-b from-[#17152b] via-[#1b1936] to-[#131224] text-slate-100
         flex flex-col border-r border-indigo-950/60 shadow-xl
-        transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 shrink-0;
+        transform -translate-x-full transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 shrink-0;
     }
 
     .app-sidebar.is-open {

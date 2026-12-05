@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\PunctualityStatus;
 use App\Traits\BelongsToEmployee;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
     'user_id',
     'work_date',
     'clock_in',
+    'punctuality_status',
     'clock_in_status',
     'clock_out',
     'clock_out_status',
@@ -26,6 +28,7 @@ class Attendance extends Model
     {
         return [
             'work_date' => 'date',
+            'punctuality_status' => PunctualityStatus::class,
             'clock_in_status' => AttendanceStatus::class,
             'clock_out_status' => AttendanceStatus::class,
         ];
@@ -74,6 +77,10 @@ class Attendance extends Model
     protected function durationLabel(): Attribute
     {
         return Attribute::get(function () {
+            if ($this->punctuality_status === PunctualityStatus::Alpha && ! $this->clock_in) {
+                return 'Alpha';
+            }
+
             if (! $this->clock_out) {
                 return '-';
             }

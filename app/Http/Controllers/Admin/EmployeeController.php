@@ -19,6 +19,7 @@ class EmployeeController extends Controller
     public function index(Request $request): View
     {
         $viewer = $request->user();
+        $isEmployeeManager = $viewer->isEmployeeManager();
         $search = $request->string('q')->toString() ?: null;
         $roleFilter = $request->string('role')->toString() ?: null;
         $divisionId = $request->integer('division_id') ?: null;
@@ -37,9 +38,9 @@ class EmployeeController extends Controller
 
         $employees = User::managedBy($viewer)
             ->with(['division', 'jobPosition'])
-            ->when($viewer->isBoss() && $roleFilter, fn ($q) => $q->where('role', $roleFilter))
-            ->when($viewer->isBoss() && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
-            ->when($viewer->isBoss() && $positionId, fn ($q) => $q->where('job_position_id', $positionId))
+            ->when($isEmployeeManager && $roleFilter, fn ($q) => $q->where('role', $roleFilter))
+            ->when($isEmployeeManager && $divisionId, fn ($q) => $q->where('division_id', $divisionId))
+            ->when($isEmployeeManager && $positionId, fn ($q) => $q->where('job_position_id', $positionId))
             ->search($search)
             ->orderBy('role')
             ->orderBy('name')
@@ -50,7 +51,7 @@ class EmployeeController extends Controller
             'divisions' => Division::orderBy('name')->get(),
             'jobPositions' => JobPosition::with('division')->orderBy('career_level')->orderBy('name')->get(),
             'filterJobPositions' => $filteredPositions,
-            'manageableRoles' => $viewer->isBoss() ? UserRole::optionsManageableBy($viewer->role) : [],
+            'manageableRoles' => $isEmployeeManager ? UserRole::optionsManageableBy($viewer->role) : [],
             'search' => $search,
             'selectedRole' => $roleFilter,
             'selectedDivisionId' => $divisionId,
@@ -62,7 +63,7 @@ class EmployeeController extends Controller
     {
         User::create($this->preparePayload($request->validated(), $request));
 
-        return back()->with('success', 'Akun beserta bidang, jabatan, dan foto berhasil ditambahkan.');
+        return back()->with('success', 'Karyawan / akun baru beserta profil, bidang, dan jabatan berhasil ditambahkan.');
     }
 
     public function update(UpdateEmployeeRequest $request, User $employee): RedirectResponse
@@ -71,7 +72,7 @@ class EmployeeController extends Controller
 
         $employee->update($this->preparePayload($request->validated(), $request, $employee));
 
-        return back()->with('success', 'Data akun, bidang, jabatan, dan foto berhasil diperbarui.');
+        return back()->with('success', 'Data profil, bidang, dan jabatan berhasil diperbarui.');
     }
 
     public function destroy(Request $request, User $employee): RedirectResponse
@@ -85,7 +86,7 @@ class EmployeeController extends Controller
 
         $employee->delete();
 
-        return back()->with('success', 'Akun berhasil dihapus.');
+        return back()->with('success', 'Data staf / akun berhasil dihapus (diberhentikan).');
     }
 
     private function preparePayload(array $validated, Request $request, ?User $existing = null): array
@@ -99,6 +100,7 @@ class EmployeeController extends Controller
         $data['division_id'] = $position->division_id;
         $data['job_position_id'] = $position->id;
         $data['job_title'] = $position->name;
+        $data['gender'] = $data['gender'] ?? $existing?->gender ?? 'L';
 
         if ($request->hasFile('avatar')) {
             if ($existing?->avatar) {

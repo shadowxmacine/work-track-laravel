@@ -27,9 +27,19 @@ class LeaveApprovalController extends Controller
 
     public function decide(ReviewLeaveRequest $request, Leave $leave): RedirectResponse
     {
-        $approved = $request->validated('decision') === 'approve';
+        $boss = $request->user();
+        abort_if($boss->id === $leave->user_id, 403, 'Anda tidak dapat menyetujui pengajuan cuti Anda sendiri.');
 
-        $this->leaves->decideByBoss($request->user(), $leave, $approved, $request->validated('note'));
+        if ($leave->is_director_notice) {
+            abort_unless($boss->isOwner(), 403, 'Pemberitahuan cuti Direksi hanya dapat dicatat oleh Owner.');
+        }
+
+        $approved = $request->validated('decision') === 'approve';
+        $this->leaves->decideByBoss($boss, $leave, $approved, $request->validated('note'));
+
+        if ($leave->is_director_notice) {
+            return back()->with('success', 'Pemberitahuan cuti Direksi telah dicatat.');
+        }
 
         return back()->with('success', $approved
             ? 'Pengajuan cuti karyawan telah disetujui Boss.'

@@ -17,18 +17,39 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <x-ui.stat-card label="Total Tim Operasional" :value="$summary['total_employees']" icon="users" tone="violet" tooltip="Total anggota Level 1–5 lintas divisi" />
         <x-ui.stat-card label="Hadir Hari Ini" :value="$summary['today_present']" icon="check-circle" tone="emerald" tooltip="Absen masuk tercatat hari ini" />
-        <x-ui.stat-card label="Tugas Aktif" :value="$summary['active_tasks']" icon="clipboard" tone="sky" tooltip="Tugas dalam status Proses lintas divisi" />
-        <x-ui.stat-card label="Tugas Selesai" :value="$summary['completed_tasks']" icon="check" tone="indigo" tooltip="Tugas yang sudah berstatus Tuntas" />
-        <x-ui.stat-card label="Cuti Menunggu Keputusan" :value="$summary['pending_boss_leaves']" icon="warning" tone="amber" tooltip="Pengajuan cuti siap diputuskan Direksi / Owner" />
+        <x-ui.stat-card label="Alpha / Belum Absen" :value="$alphaAlerts->count()" icon="warning" tone="rose" tooltip="Staf belum absen lewat 10:00 WIB" />
+        <x-ui.stat-card label="Tugas Aktif / Selesai" :value="$summary['active_tasks'] . ' / ' . $summary['completed_tasks']" icon="clipboard" tone="sky" tooltip="Perbandingan tugas Proses vs Selesai lintas divisi" />
+        <x-ui.stat-card label="Cuti Menunggu Keputusan" :value="$summary['pending_boss_leaves']" icon="calendar" tone="amber" tooltip="Pengajuan cuti siap diputuskan Direksi / Owner" />
     </div>
 
-    <x-ui.card title="Pengajuan Cuti Menunggu Keputusan Direksi / Owner">
+    @if ($alphaAlerts->isNotEmpty())
+        <div id="alpha-alerts">
+            <x-ui.card title="Pantauan Staf Alpha Hari Ini (Lewat 10:00 WIB)">
+                <x-slot:actions>
+                    <x-ui.badge tone="danger">{{ $alphaAlerts->count() }} Staf Alpha</x-ui.badge>
+                </x-slot:actions>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    @foreach ($alphaAlerts->take(6) as $staff)
+                        <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-sm text-slate-900 truncate">{{ $staff->name }}</p>
+                                <p class="text-xs text-slate-600 truncate">{{ $staff->division_name }} &bull; {{ $staff->display_job }}</p>
+                            </div>
+                            <x-ui.badge tone="danger">Alpha</x-ui.badge>
+                        </div>
+                    @endforeach
+                </div>
+            </x-ui.card>
+        </div>
+    @endif
+
+    <x-ui.card title="Pengajuan Cuti &amp; Pemberitahuan Menunggu Keputusan">
         <x-slot:actions>
             <a href="{{ route('boss.leaves.index') }}" class="btn btn-secondary btn-sm">Lihat Semua Cuti</a>
         </x-slot:actions>
 
         @if ($pendingLeaves->isEmpty())
-            <x-ui.empty-state title="Tidak ada pengajuan cuti menunggu" description="Pengajuan cuti yang sudah divalidasi Manajer akan muncul di sini." />
+            <x-ui.empty-state title="Tidak ada pengajuan cuti menunggu" description="Pengajuan cuti atau pemberitahuan Direksi akan muncul di sini." />
         @else
             <div class="table-container">
                 <table class="data-table">
@@ -37,7 +58,7 @@
                             <th>Pemohon</th>
                             <th>Jenis &amp; Tanggal</th>
                             <th>Alasan</th>
-                            <th>Validasi Manajer</th>
+                            <th>Validasi / Jalur</th>
                             <th class="text-right">Aksi</th>
                         </tr>
                     </thead>
@@ -45,11 +66,22 @@
                         @foreach ($pendingLeaves as $leave)
                             <tr>
                                 <td class="font-medium text-slate-900">{{ $leave->user->name }}</td>
-                                <td>{{ $leave->leave_type->value }} ({{ $leave->date_range }} / {{ $leave->days_count }} hr)</td>
+                                <td>
+                                    <p>{{ $leave->display_category }} ({{ $leave->date_range }} / {{ $leave->days_count }} hr)</p>
+                                    @if ($leave->exceeds_limit)
+                                        <x-ui.badge tone="warning">Melebihi Batas Hari</x-ui.badge>
+                                    @endif
+                                </td>
                                 <td class="max-w-xs">{{ $leave->reason }}</td>
-                                <td class="text-xs text-slate-600">{{ $leave->admin_note ?: ($leave->verifier ? 'Valid' : 'Langsung Level 5') }} ({{ $leave->verifier?->name ?? 'GM' }})</td>
+                                <td class="text-xs text-slate-600">
+                                    @if ($leave->is_director_notice)
+                                        <x-ui.badge tone="purple">Pemberitahuan Direksi &rarr; Owner</x-ui.badge>
+                                    @else
+                                        {{ $leave->admin_note ?: ($leave->verifier ? 'Valid' : 'Langsung Level 5') }} ({{ $leave->verifier?->name ?? 'Level 5' }})
+                                    @endif
+                                </td>
                                 <td class="text-right">
-                                    <a href="{{ route('boss.leaves.index') }}" class="btn btn-primary btn-sm">Putuskan</a>
+                                    <a href="{{ route('boss.leaves.index') }}" class="btn btn-primary btn-sm">Tinjau</a>
                                 </td>
                             </tr>
                         @endforeach
@@ -73,8 +105,8 @@
                             <tr>
                                 <th>Nama</th>
                                 <th>Masuk</th>
-                                <th>Keluar</th>
-                                <th>Status</th>
+                                <th>Ketepatan</th>
+                                <th>Verifikasi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -82,7 +114,13 @@
                                 <tr>
                                     <td class="font-medium text-slate-900">{{ $item->user->name }}</td>
                                     <td>{{ $item->clock_in_short }}</td>
-                                    <td>{{ $item->clock_out_short ?? 'Belum' }}</td>
+                                    <td>
+                                        @if ($item->punctuality_status)
+                                            <x-ui.badge :tone="$item->punctuality_status->badgeTone()">{{ $item->punctuality_status->value }}</x-ui.badge>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                     <td>
                                         <x-ui.badge :tone="$item->clock_in_status->badgeTone()">
                                             {{ $item->clock_in_status->value }}

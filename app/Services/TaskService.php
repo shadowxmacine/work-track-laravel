@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActivityStatus;
+use App\Enums\ClientBriefStatus;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -42,6 +43,10 @@ class TaskService
             'proof_file' => $storedProof ?? $task->proof_file,
             'completed_at' => $now,
         ]);
+
+        if ($task->client_brief_id) {
+            $task->clientBrief?->update(['status' => ClientBriefStatus::Completed]);
+        }
 
         $hasOpenProgress = $task->activities()
             ->where('status', ActivityStatus::Process)
@@ -88,6 +93,14 @@ class TaskService
             'status' => $next,
             'completed_at' => $next === ActivityStatus::Completed ? $now : null,
         ]);
+
+        if ($task->client_brief_id) {
+            $task->clientBrief?->update([
+                'status' => $next === ActivityStatus::Completed
+                    ? ClientBriefStatus::Completed
+                    : ClientBriefStatus::AssignedToStaff,
+            ]);
+        }
 
         if ($next === ActivityStatus::Completed) {
             $hasOpenProgress = $task->activities()

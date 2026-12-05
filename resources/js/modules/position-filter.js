@@ -5,7 +5,35 @@ export function initPositionCascade() {
         const positionSelect = form.querySelector('[data-position-select]');
         if (!roleSelect || !divisionSelect || !positionSelect) return;
 
-        const sync = (preserveSelection = false) => {
+        const scopeRoles = {
+            operational: ['manajer', 'supervisor', 'karyawan', 'magang'],
+            management_hr: ['general_manager', 'hrd', 'manajer', 'supervisor', 'karyawan', 'magang'],
+            direksi: ['direksi'],
+            owner: ['owner'],
+        };
+
+        const filterDivisionsByRole = () => {
+            const role = roleSelect.value;
+            let firstValidDivision = '';
+
+            Array.from(divisionSelect.options).forEach((opt) => {
+                if (!opt.value) return;
+                const scope = opt.dataset.divisionScope || 'operational';
+                const allowed = !role || (scopeRoles[scope] || []).includes(role);
+                opt.hidden = !allowed;
+                opt.disabled = !allowed;
+                if (allowed && !firstValidDivision) firstValidDivision = opt.value;
+            });
+
+            const currentDivOpt = divisionSelect.options[divisionSelect.selectedIndex];
+            if (!currentDivOpt || currentDivOpt.hidden || currentDivOpt.disabled) {
+                divisionSelect.value = firstValidDivision;
+            }
+        };
+
+        const sync = (preservePosition = false) => {
+            filterDivisionsByRole();
+
             const role = roleSelect.value;
             const divisionId = divisionSelect.value;
 
@@ -27,7 +55,7 @@ export function initPositionCascade() {
             });
 
             const currentOpt = positionSelect.options[positionSelect.selectedIndex];
-            if (!preserveSelection || !currentOpt || currentOpt.hidden || currentOpt.disabled) {
+            if (!preservePosition || !currentOpt || currentOpt.hidden || currentOpt.disabled) {
                 positionSelect.value = firstVisible;
             }
         };
@@ -49,18 +77,47 @@ export function initDivisionRoleGuard() {
         const levelSelect = form.querySelector('[data-level-select]');
         if (!divisionSelect || !roleSelect) return;
 
+        const scopeRoles = {
+            operational: ['manajer', 'supervisor', 'karyawan', 'magang'],
+            management_hr: ['general_manager', 'hrd', 'manajer', 'supervisor', 'karyawan', 'magang'],
+            direksi: ['direksi'],
+            owner: ['owner'],
+        };
+
+        const levelMap = {
+            magang: ['level_1'],
+            karyawan: ['level_2'],
+            supervisor: ['level_3'],
+            manajer: ['level_4'],
+            general_manager: ['level_5'],
+            hrd: ['level_5'],
+            direksi: ['level_6'],
+            owner: ['level_7'],
+        };
+
+        const syncRolesForScope = () => {
+            const divOpt = divisionSelect.options[divisionSelect.selectedIndex];
+            const scope = divOpt?.dataset?.divisionScope || 'operational';
+            const allowedRoles = scopeRoles[scope] || [];
+            let firstAllowed = '';
+
+            Array.from(roleSelect.options).forEach((opt) => {
+                if (!opt.value) return;
+                const match = allowedRoles.includes(opt.value);
+                opt.hidden = !match;
+                opt.disabled = !match;
+                if (match && !firstAllowed) firstAllowed = opt.value;
+            });
+
+            const currentOpt = roleSelect.options[roleSelect.selectedIndex];
+            if (!currentOpt || currentOpt.hidden || currentOpt.disabled) {
+                roleSelect.value = firstAllowed;
+            }
+        };
+
         const syncLevels = () => {
             if (!levelSelect) return;
             const role = roleSelect.value;
-            const levelMap = {
-                magang: ['level_1'],
-                karyawan: ['level_2'],
-                supervisor: ['level_3'],
-                manajer: ['level_4'],
-                general_manager: ['level_5'],
-                direksi: ['level_6'],
-                owner: ['level_7'],
-            };
             const allowed = levelMap[role] || [];
             let firstAllowed = '';
 
@@ -89,6 +146,7 @@ export function initDivisionRoleGuard() {
                 return;
             }
 
+            syncRolesForScope();
             syncLevels();
         };
 

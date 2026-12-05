@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\ClientBrief;
 use App\Models\Leave;
 use App\Models\Task;
 use App\Models\User;
@@ -55,6 +56,28 @@ class FileController extends Controller
         $this->authorizeEmployee($leave->user);
 
         return $this->servePublicFile($leave->attachment, $request->boolean('download'));
+    }
+
+    public function briefAttachment(Request $request, ClientBrief $brief): BinaryFileResponse
+    {
+        $viewer = $request->user();
+        $brief->loadMissing('creator', 'task');
+
+        abort_unless(
+            $viewer && (
+                $viewer->isBoss()
+                || $viewer->role->isMultiDivisionLeader()
+                || $viewer->id === $brief->created_by
+                || $viewer->id === $brief->manager_id
+                || $viewer->id === $brief->supervisor_id
+                || ($brief->division_id && $viewer->division_id === $brief->division_id)
+                || ($brief->creator?->division_id && $viewer->division_id === $brief->creator->division_id)
+                || ($brief->task && $viewer->id === $brief->task->user_id)
+            ),
+            403
+        );
+
+        return $this->servePublicFile($brief->attachment, $request->boolean('download'));
     }
 
     public function avatar(Request $request, User $user): BinaryFileResponse

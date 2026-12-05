@@ -4,6 +4,7 @@ namespace App\Http\Requests\Boss;
 
 use App\Enums\CareerLevel;
 use App\Enums\UserRole;
+use App\Models\Division;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -38,11 +39,19 @@ class StoreJobPositionRequest extends FormRequest
             function (Validator $validator): void {
                 $role = UserRole::tryFrom((string) $this->input('role'));
                 $level = CareerLevel::tryFrom((string) $this->input('career_level'));
+                $division = Division::find($this->integer('division_id'));
 
-                if ($role && $level && $level->defaultRole() !== $role) {
+                if ($role && $level && $role->level() !== $level->numericLevel()) {
                     $validator->errors()->add(
                         'career_level',
                         'Jenjang level harus sesuai dengan tingkat role yang dipilih ('.$role->careerLevel()->shortLabel().').'
+                    );
+                }
+
+                if ($role && $division && ! $division->allowsRole($role)) {
+                    $validator->errors()->add(
+                        'role',
+                        "Role {$role->label()} tidak cocok untuk bidang {$division->name}."
                     );
                 }
             },

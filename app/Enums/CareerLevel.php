@@ -12,14 +12,27 @@ enum CareerLevel: string
     case Level6 = 'level_6';
     case Level7 = 'level_7';
 
+    public function numericLevel(): int
+    {
+        return match ($this) {
+            self::Level1 => 1,
+            self::Level2 => 2,
+            self::Level3 => 3,
+            self::Level4 => 4,
+            self::Level5 => 5,
+            self::Level6 => 6,
+            self::Level7 => 7,
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {
-            self::Level1 => 'Level 1: Entry-Level / Magang (Intern / Trainee / Operator)',
+            self::Level1 => 'Level 1: Entry-Level / Magang & PKL (Intern / PKL / Trainee)',
             self::Level2 => 'Level 2: Pelaksana / Karyawan (Staff / Officer / Specialist)',
             self::Level3 => 'Level 3: Pemimpin Tim Kecil (Team Lead / Koordinator / SPV)',
             self::Level4 => 'Level 4: Kepala Divisi (Manager)',
-            self::Level5 => 'Level 5: Kepala Banyak Divisi (GM / VP / Head of Department)',
+            self::Level5 => 'Level 5: Kepala Lintas Divisi & SDM (GM / VP / HRD)',
             self::Level6 => 'Level 6: Pimpinan Tertinggi / C-Level (CEO, CTO, CFO, COO)',
             self::Level7 => 'Level 7: Pengawas & Pemilik (Dewan Komisaris / Owner)',
         };
@@ -28,11 +41,11 @@ enum CareerLevel: string
     public function shortLabel(): string
     {
         return match ($this) {
-            self::Level1 => 'Level 1 - Magang / Operator',
+            self::Level1 => 'Level 1 - Magang / PKL',
             self::Level2 => 'Level 2 - Pelaksana / Staff',
             self::Level3 => 'Level 3 - Team Lead / SPV',
             self::Level4 => 'Level 4 - Manager Divisi',
-            self::Level5 => 'Level 5 - GM / VP / Head',
+            self::Level5 => 'Level 5 - GM / HRD',
             self::Level6 => 'Level 6 - C-Level / Direksi',
             self::Level7 => 'Level 7 - Komisaris / Owner',
         };
