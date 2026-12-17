@@ -18,10 +18,8 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>No</th>
                             <th>Tanggal</th>
-                            <th>Datang</th>
-                            <th>Pulang</th>
+                            <th>Jam</th>
                             <th>Durasi + Lembur</th>
                             <th>Agenda</th>
                             <th>Nota Dinas</th>
@@ -31,16 +29,12 @@
                     <tbody>
                         @foreach ($items as $item)
                             <tr>
-                                <td>{{ $loop->iteration }}</td>
-                                <td class="font-medium text-slate-900 whitespace-nowrap">{{ $item->formatted_date }}</td>
-                                <td>{{ $item->started_short }}</td>
-                                <td>{{ $item->ended_short }}</td>
-                                <td>
-                                    <x-ui.badge tone="info">{{ $item->duration_breakdown }}</x-ui.badge>
-                                </td>
+                                <td class="font-medium text-slate-900 dark:text-white whitespace-nowrap">{{ $item->formatted_date }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $item->started_short }} – {{ $item->ended_short }}</td>
+                                <td><x-ui.badge tone="info">{{ $item->duration_breakdown }}</x-ui.badge></td>
                                 <td>{{ $item->agenda }}</td>
-                                <td>{{ $item->official_note }}</td>
-                                <td class="text-xs text-slate-500">{{ $item->assigner?->name ?? 'Manajer' }}</td>
+                                <td class="text-xs">{{ $item->official_note }}</td>
+                                <td class="text-xs text-slate-500 dark:text-slate-400">{{ $item->assigner?->name ?? 'Manajer' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -50,4 +44,8 @@
     @empty
         <x-ui.empty-state title="Belum ada data lembur" description="Catatan penugasan lembur dari manajer akan tampil per bulan di sini." />
     @endforelse
+
+    @if (isset($overtimesPaginator))
+        <x-ui.pagination :paginator="$overtimesPaginator" />
+    @endif
 </x-layouts.app>

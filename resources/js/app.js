@@ -1,6 +1,11 @@
 import './bootstrap';
+import { initTheme } from './modules/theme';
 import { initSidebar } from './modules/sidebar';
 import { initModals } from './modules/modal';
+import { initDrawers } from './modules/drawer';
+import { initDropdowns } from './modules/dropdown';
+import { initCommandPalette } from './modules/command-palette';
+import { initGeolocation } from './modules/geolocation';
 import { initConfirmations } from './modules/confirm';
 import { initToasts } from './modules/toast';
 import { initLiveClock } from './modules/clock';
@@ -12,8 +17,13 @@ import { initDivisionRoleGuard, initPositionCascade } from './modules/position-f
 import { initLeaveForm } from './modules/leave-form';
 
 document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
     initSidebar();
     initModals();
+    initDrawers();
+    initDropdowns();
+    initCommandPalette();
+    initGeolocation();
     initConfirmations();
     initToasts();
     initLiveClock();

@@ -7,6 +7,7 @@ use App\Http\Requests\Boss\StoreDivisionRequest;
 use App\Http\Requests\Boss\StoreJobPositionRequest;
 use App\Models\Division;
 use App\Models\JobPosition;
+use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 
 class DivisionPositionController extends Controller
 {
+    public function __construct(private readonly AuditService $audit) {}
+
     public function index(Request $request): View
     {
         $divisionId = $request->integer('division_id') ?: null;
@@ -55,30 +58,37 @@ class DivisionPositionController extends Controller
             $suffix++;
         }
 
-        Division::create([
+        $division = Division::create([
             'name' => $data['name'],
             'slug' => $slug,
             'description' => $data['description'] ?? null,
             'scope' => $data['scope'] ?? 'operational',
         ]);
 
+        $this->audit->log($request->user(), 'division.created', $division, "Menambahkan bidang divisi '{$division->name}'.");
+
         return back()->with('success', 'Bidang / divisi baru berhasil ditambahkan.');
     }
 
     public function storePosition(StoreJobPositionRequest $request): RedirectResponse
     {
-        JobPosition::create($request->validated());
+        $position = JobPosition::create($request->validated());
+
+        $this->audit->log($request->user(), 'position.created', $position, "Menambahkan jabatan '{$position->name}' ({$position->role->label()}).");
 
         return back()->with('success', 'Jabatan baru berhasil ditambahkan pada bidang terkait.');
     }
 
-    public function destroyPosition(JobPosition $position): RedirectResponse
+    public function destroyPosition(Request $request, JobPosition $position): RedirectResponse
     {
         if ($position->users()->exists()) {
             return back()->withErrors(['position' => 'Jabatan tidak dapat dihapus karena masih digunakan oleh akun aktif.']);
         }
 
+        $desc = "Menghapus jabatan '{$position->name}'.";
         $position->delete();
+
+        $this->audit->log($request->user(), 'position.deleted', null, $desc);
 
         return back()->with('success', 'Jabatan berhasil dihapus.');
     }

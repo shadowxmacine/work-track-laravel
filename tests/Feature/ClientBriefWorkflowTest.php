@@ -90,30 +90,70 @@ class ClientBriefWorkflowTest extends TestCase
 
         $this->assertSame(ClientBriefStatus::PendingSupervisor, $brief->fresh()->status);
 
-        // 4. Supervisor -> Karyawan (creates executable Task)
+        // 4. Supervisor splits Brief across 2 Staff executors (multi-task split)
+        $qaStaff = User::factory()->inDivision($itDiv)->create(['name' => 'Rani QA']);
+
         $this->actingAs($supervisor)
             ->patch(route('briefs.assign-staff', $brief), [
                 'user_id' => $employee->id,
+                'task_title' => 'Backend Endpoint Armada',
                 'supervisor_note' => 'Fokuskan pada endpoint armada dulu.',
                 'due_date' => '2026-12-14',
             ])
             ->assertRedirect();
 
+        $this->actingAs($supervisor)
+            ->patch(route('briefs.assign-staff', $brief), [
+                'user_id' => $qaStaff->id,
+                'task_title' => 'Pengujian QA Armada',
+                'due_date' => '2026-12-15',
+            ])
+            ->assertRedirect();
+
         $brief->refresh();
         $this->assertSame(ClientBriefStatus::AssignedToStaff, $brief->status);
-        $task = Task::where('client_brief_id', $brief->id)->firstOrFail();
-        $this->assertSame($employee->id, $task->user_id);
-        $this->assertStringContainsString('PT Nusantara Logistik', $task->title);
+        $this->assertSame(2, $brief->tasks()->count());
 
-        // 5. Karyawan sees & completes task -> brief updates to Completed
+        $devTask = Task::where('client_brief_id', $brief->id)->where('user_id', $employee->id)->firstOrFail();
+        $qaTask = Task::where('client_brief_id', $brief->id)->where('user_id', $qaStaff->id)->firstOrFail();
+
+        // Discussion comment on brief
         $this->actingAs($employee)
-            ->patch(route('tasks.complete', $task), [
-                'completion_proof' => 'Portal armada selesai dan siap UAT klien.',
+            ->post(route('briefs.comment', $brief), [
+                'body' => 'Endpoint sudah ready di staging untuk mulai QA.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('brief_comments', [
+            'client_brief_id' => $brief->id,
+            'user_id' => $employee->id,
+        ]);
+
+        // Kanban view renders cleanly
+        $this->actingAs($gm)
+            ->get(route('briefs.index', ['view' => 'kanban']))
+            ->assertOk()
+            ->assertSee('PT Nusantara Logistik');
+
+        // 5. Dev completes first task -> brief stays AssignedToStaff until QA finishes
+        $this->actingAs($employee)
+            ->patch(route('tasks.complete', $devTask), [
+                'completion_proof' => 'API armada selesai.',
+                'proof_file' => UploadedFile::fake()->image('api.png'),
+            ])
+            ->assertRedirect(route('tasks.index'));
+
+        $this->assertSame(ActivityStatus::Completed, $devTask->fresh()->status);
+        $this->assertSame(ClientBriefStatus::AssignedToStaff, $brief->fresh()->status);
+
+        // QA completes second task -> brief automatically transitions to Completed
+        $this->actingAs($qaStaff)
+            ->patch(route('tasks.complete', $qaTask), [
+                'completion_proof' => 'UAT selesai dan lolos semua kasus.',
                 'proof_file' => UploadedFile::fake()->image('uat.png'),
             ])
             ->assertRedirect(route('tasks.index'));
 
-        $this->assertSame(ActivityStatus::Completed, $task->fresh()->status);
         $this->assertSame(ClientBriefStatus::Completed, $brief->fresh()->status);
     }
 }

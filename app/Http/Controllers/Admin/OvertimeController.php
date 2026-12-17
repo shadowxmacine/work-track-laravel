@@ -7,12 +7,19 @@ use App\Http\Requests\Overtime\StoreOvertimeRequest;
 use App\Models\Division;
 use App\Models\Overtime;
 use App\Models\User;
+use App\Services\AuditService;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OvertimeController extends Controller
 {
+    public function __construct(
+        private readonly NotificationService $notifications,
+        private readonly AuditService $audit,
+    ) {}
+
     public function index(Request $request): View
     {
         $leader = $request->user();
@@ -34,7 +41,8 @@ class OvertimeController extends Controller
             ->when($employeeId, fn ($q) => $q->where('user_id', $employeeId))
             ->latest('overtime_date')
             ->latest('id')
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         return view('admin.overtimes.index', [
             'overtimes' => $overtimes,
@@ -47,18 +55,39 @@ class OvertimeController extends Controller
 
     public function store(StoreOvertimeRequest $request): RedirectResponse
     {
-        Overtime::create([
+        $leader = $request->user();
+        $overtime = Overtime::create([
             ...$request->validated(),
-            'assigned_by' => $request->user()->id,
+            'assigned_by' => $leader->id,
         ]);
+
+        if ($overtime->user) {
+            $this->notifications->notify(
+                $overtime->user,
+                'overtime',
+                'Penugasan Lembur Baru',
+                "{$leader->name} menjadwalkan lembur pada {$overtime->formatted_date} ({$overtime->started_short}–{$overtime->ended_short}).",
+                route('dashboard')
+            );
+        }
+
+        $this->audit->log(
+            $leader,
+            'overtime.assigned',
+            $overtime,
+            "Menugaskan lembur untuk {$overtime->user?->name} tanggal {$overtime->overtime_date->toDateString()}."
+        );
 
         return back()->with('success', 'Penugasan jam lembur berhasil diberikan.');
     }
 
-    public function destroy(Overtime $overtime): RedirectResponse
+    public function destroy(Request $request, Overtime $overtime): RedirectResponse
     {
         $this->authorizeEmployee($overtime->user);
+        $desc = "Menghapus penugasan lembur {$overtime->user?->name} tanggal {$overtime->overtime_date->toDateString()}.";
         $overtime->delete();
+
+        $this->audit->log($request->user(), 'overtime.deleted', null, $desc);
 
         return back()->with('success', 'Data penugasan lembur dihapus.');
     }

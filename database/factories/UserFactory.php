@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\EmploymentType;
 use App\Enums\UserRole;
 use App\Models\Division;
 use App\Models\JobPosition;
@@ -28,6 +29,8 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'role' => UserRole::Employee,
             'job_title' => 'Full-Stack Developer',
+            'employment_type' => EmploymentType::Permanent,
+            'annual_leave_quota' => 12,
             'remember_token' => Str::random(10),
         ];
     }

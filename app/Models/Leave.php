@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'start_date',
     'end_date',
     'days_count',
+    'working_days_count',
     'exceeds_limit',
     'is_director_notice',
     'reason',

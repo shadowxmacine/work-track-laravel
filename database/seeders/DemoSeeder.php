@@ -9,13 +9,17 @@ use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Enums\PunctualityStatus;
 use App\Enums\TaskPriority;
+use App\Enums\WorkMode;
 use App\Models\Activity;
 use App\Models\Attendance;
+use App\Models\AuditLog;
+use App\Models\BriefComment;
 use App\Models\ClientBrief;
 use App\Models\Leave;
 use App\Models\Overtime;
 use App\Models\Task;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Database\Seeder;
 
 class DemoSeeder extends Seeder
@@ -24,11 +28,13 @@ class DemoSeeder extends Seeder
     {
         $ceo = User::where('username', 'direksi')->first();
         $gm = User::where('username', 'gm')->first();
+        $hrd = User::where('username', 'hrd')->first();
         $pm = User::where('username', 'manajer')->first();
         $spv = User::where('username', 'supervisor')->first();
         $accMgr = User::where('username', 'manajer_accounting')->first();
         $dev = User::where('username', 'karyawan')->first();
         $intern = User::where('username', 'magang')->first();
+        $pkl = User::where('username', 'pkl')->first();
         $accStaff = User::where('username', 'karyawan_accounting')->first();
         $mktStaff = User::where('username', 'pemasaran')->first();
 
@@ -40,10 +46,37 @@ class DemoSeeder extends Seeder
         $twoDaysAgo = now()->subDays(2)->toDateString();
 
         Attendance::updateOrCreate(
+            ['user_id' => $dev->id, 'work_date' => now()->subDays(4)->toDateString()],
+            [
+                'clock_in' => '07:55:00',
+                'punctuality_status' => PunctualityStatus::OnTime,
+                'work_mode' => WorkMode::Wfo,
+                'clock_in_status' => AttendanceStatus::Approved,
+                'clock_out' => '17:05:00',
+                'clock_out_status' => AttendanceStatus::Approved,
+                'note' => 'Kick-off sprint optimasi performa dashboard.',
+            ]
+        );
+
+        Attendance::updateOrCreate(
+            ['user_id' => $dev->id, 'work_date' => now()->subDays(3)->toDateString()],
+            [
+                'clock_in' => '08:12:00',
+                'punctuality_status' => PunctualityStatus::OnTime,
+                'work_mode' => WorkMode::Wfh,
+                'clock_in_status' => AttendanceStatus::Approved,
+                'clock_out' => '17:15:00',
+                'clock_out_status' => AttendanceStatus::Approved,
+                'note' => 'Refactor service absensi & unit test.',
+            ]
+        );
+
+        Attendance::updateOrCreate(
             ['user_id' => $dev->id, 'work_date' => $twoDaysAgo],
             [
                 'clock_in' => '08:05:00',
                 'punctuality_status' => PunctualityStatus::OnTime,
+                'work_mode' => WorkMode::Wfo,
                 'clock_in_status' => AttendanceStatus::Approved,
                 'clock_out' => '17:10:00',
                 'clock_out_status' => AttendanceStatus::Approved,
@@ -56,6 +89,7 @@ class DemoSeeder extends Seeder
             [
                 'clock_in' => '08:40:00',
                 'punctuality_status' => PunctualityStatus::Present,
+                'work_mode' => WorkMode::Wfo,
                 'clock_in_status' => AttendanceStatus::Pending,
                 'clock_out' => '17:30:00',
                 'clock_out_status' => AttendanceStatus::Pending,
@@ -65,14 +99,42 @@ class DemoSeeder extends Seeder
 
         if ($intern) {
             Attendance::updateOrCreate(
+                ['user_id' => $intern->id, 'work_date' => $twoDaysAgo],
+                [
+                    'clock_in' => '08:20:00',
+                    'punctuality_status' => PunctualityStatus::OnTime,
+                    'work_mode' => WorkMode::Wfo,
+                    'clock_in_status' => AttendanceStatus::Approved,
+                    'clock_out' => '16:50:00',
+                    'clock_out_status' => AttendanceStatus::Approved,
+                    'note' => 'Pembuatan dokumentasi komponen UI.',
+                ]
+            );
+            Attendance::updateOrCreate(
                 ['user_id' => $intern->id, 'work_date' => $yesterday],
                 [
                     'clock_in' => '09:15:00',
                     'punctuality_status' => PunctualityStatus::Late,
+                    'work_mode' => WorkMode::Wfo,
                     'clock_in_status' => AttendanceStatus::Pending,
                     'clock_out' => '16:45:00',
                     'clock_out_status' => AttendanceStatus::Pending,
                     'note' => 'Belajar struktur komponen Blade & pengujian UI.',
+                ]
+            );
+        }
+
+        if ($pkl) {
+            Attendance::updateOrCreate(
+                ['user_id' => $pkl->id, 'work_date' => $yesterday],
+                [
+                    'clock_in' => '07:50:00',
+                    'punctuality_status' => PunctualityStatus::OnTime,
+                    'work_mode' => WorkMode::Wfo,
+                    'clock_in_status' => AttendanceStatus::Approved,
+                    'clock_out' => '16:30:00',
+                    'clock_out_status' => AttendanceStatus::Approved,
+                    'note' => 'Asistensi pengujian modul form karyawan.',
                 ]
             );
         }
@@ -83,10 +145,27 @@ class DemoSeeder extends Seeder
                 [
                     'clock_in' => '08:15:00',
                     'punctuality_status' => PunctualityStatus::OnTime,
+                    'work_mode' => WorkMode::Wfo,
                     'clock_in_status' => AttendanceStatus::Pending,
                     'clock_out' => '17:00:00',
                     'clock_out_status' => AttendanceStatus::Pending,
                     'note' => 'Rekonsiliasi laporan kas harian dan pajak PPN.',
+                ]
+            );
+        }
+
+        if ($mktStaff) {
+            Attendance::updateOrCreate(
+                ['user_id' => $mktStaff->id, 'work_date' => $yesterday],
+                [
+                    'clock_in' => '08:35:00',
+                    'punctuality_status' => PunctualityStatus::Present,
+                    'work_mode' => WorkMode::Field,
+                    'location_label' => 'Kantor Klien PT Nusantara Logistik',
+                    'clock_in_status' => AttendanceStatus::Approved,
+                    'clock_out' => '17:20:00',
+                    'clock_out_status' => AttendanceStatus::Approved,
+                    'note' => 'Presentasi kesepakatan proyek portal armada.',
                 ]
             );
         }
@@ -211,6 +290,18 @@ class DemoSeeder extends Seeder
                     'due_date' => now()->addDays(7)->toDateString(),
                     'status' => ActivityStatus::Process,
                 ]);
+
+                BriefComment::create([
+                    'client_brief_id' => $routedBrief->id,
+                    'user_id' => $gm->id,
+                    'body' => 'Mohon pastikan notifikasi jatuh tempo invoice dikirim H-3 dan H-1 ke PIC klien.',
+                ]);
+
+                BriefComment::create([
+                    'client_brief_id' => $routedBrief->id,
+                    'user_id' => $pm->id,
+                    'body' => 'Siap Pak GM, tim Engineering sudah mengalokasikan sprint bersama Tech Lead.',
+                ]);
             }
         }
 
@@ -234,12 +325,53 @@ class DemoSeeder extends Seeder
                 'start_date' => now()->addDays(7)->toDateString(),
                 'end_date' => now()->addDays(8)->toDateString(),
                 'days_count' => 2,
+                'working_days_count' => 2,
                 'exceeds_limit' => false,
                 'reason' => 'Keperluan acara keluarga di luar kota.',
                 'status' => LeaveStatus::PendingBoss,
                 'verified_by' => $pm->id,
                 'admin_note' => 'Jadwal sprint sudah aman, valid diteruskan ke Direksi / Owner.',
                 'admin_verified_at' => now()->subHours(2),
+            ]);
+        }
+
+        if (UserNotification::count() === 0) {
+            UserNotification::create([
+                'user_id' => $dev->id,
+                'type' => 'task',
+                'title' => 'Tugas Baru dari Supervisor',
+                'message' => 'Anda menerima penugasan proyek CV Bintang Retail dari Tech Lead.',
+                'action_url' => '/tugas',
+            ]);
+
+            if ($gm) {
+                UserNotification::create([
+                    'user_id' => $gm->id,
+                    'type' => 'brief',
+                    'title' => 'Brief Klien Baru dari Pemasaran',
+                    'message' => 'PT Nusantara Logistik menunggu review dan penunjukan Manajer Divisi.',
+                    'action_url' => '/brief-klien',
+                ]);
+            }
+
+            if ($ceo) {
+                UserNotification::create([
+                    'user_id' => $ceo->id,
+                    'type' => 'leave',
+                    'title' => 'Pengajuan Cuti Menunggu Keputusan',
+                    'message' => "{$dev->name} mengajukan Cuti Tahunan Reguler (2 hari) dan telah divalidasi Manajer.",
+                    'action_url' => '/boss/cuti',
+                ]);
+            }
+        }
+
+        if ($hrd && AuditLog::count() === 0) {
+            AuditLog::create([
+                'actor_id' => $hrd->id,
+                'action' => 'system.seeded',
+                'subject_type' => 'User',
+                'subject_id' => $dev->id,
+                'description' => 'Inisialisasi data HRIS awal (10 divisi, hari libur nasional, dan 14 akun demo).',
             ]);
         }
     }

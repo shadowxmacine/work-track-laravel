@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             DivisionPositionSeeder::class,
+            HolidaySeeder::class,
             UserSeeder::class,
             DemoSeeder::class,
         ]);

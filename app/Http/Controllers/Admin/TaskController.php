@@ -20,6 +20,7 @@ class TaskController extends Controller
     public function index(Request $request): View
     {
         $leader = $request->user();
+        $viewMode = $request->string('view')->toString() === 'kanban' ? 'kanban' : 'table';
         $divisionId = $leader->isGeneralManager() ? ($request->integer('division_id') ?: null) : null;
         $employeeId = $request->integer('employee_id') ?: null;
         $statusFilter = $request->string('status')->toString() ?: null;
@@ -35,9 +36,9 @@ class TaskController extends Controller
             $employeeId = null;
         }
 
-        $effectiveStatus = $statusFilter === 'all'
+        $effectiveStatus = $viewMode === 'kanban' && ! $statusFilter
             ? null
-            : ($statusFilter ?: ($employeeId ? null : ActivityStatus::Process->value));
+            : ($statusFilter === 'all' ? null : ($statusFilter ?: ($employeeId ? null : ActivityStatus::Process->value)));
 
         $tasks = Task::with(['user.division', 'user.jobPosition', 'assigner', 'activities' => fn ($q) => $q->latest('logged_date')->latest('id')])
             ->whereIn('user_id', $subordinates->pluck('id'))
@@ -45,7 +46,8 @@ class TaskController extends Controller
             ->when($effectiveStatus, fn ($q) => $q->where('status', $effectiveStatus))
             ->when($priorityFilter, fn ($q) => $q->where('priority', $priorityFilter))
             ->latest()
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         return view('admin.tasks.index', [
             'tasks' => $tasks,
@@ -55,6 +57,7 @@ class TaskController extends Controller
             'selectedEmployeeId' => $employeeId,
             'selectedStatus' => $statusFilter,
             'selectedPriority' => $priorityFilter,
+            'viewMode' => $viewMode,
             'readOnly' => false,
         ]);
     }
@@ -73,7 +76,7 @@ class TaskController extends Controller
     public function toggle(Request $request, Task $task): RedirectResponse
     {
         $this->authorizeEmployee($task->user);
-        $this->tasks->toggleStatus($task);
+        $this->tasks->toggleStatus($task, $request->user());
 
         return back()->with('success', 'Status tugas berhasil diperbarui.');
     }

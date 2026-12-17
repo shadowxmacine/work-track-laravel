@@ -4,7 +4,7 @@
             <x-ui.icon name="check-circle" class="w-5 h-5 shrink-0" />
             <span>{{ session('success') }}</span>
         </div>
-        <button type="button" data-toast-close class="p-1 rounded-lg hover:bg-emerald-100" aria-label="Tutup">
+        <button type="button" data-toast-close class="p-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-500/20" aria-label="Tutup">
             <x-ui.icon name="x" class="w-4 h-4" />
         </button>
     </div>
@@ -20,7 +20,7 @@
                 @endforeach
             </ul>
         </div>
-        <button type="button" data-toast-close class="p-1 rounded-lg hover:bg-rose-100" aria-label="Tutup">
+        <button type="button" data-toast-close class="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-500/20" aria-label="Tutup">
             <x-ui.icon name="x" class="w-4 h-4" />
         </button>
     </div>

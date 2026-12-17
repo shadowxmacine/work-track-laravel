@@ -34,7 +34,7 @@
                 </select>
             @endif
 
-            <select name="employee_id" class="form-control !w-auto min-w-56" data-auto-submit>
+            <select name="employee_id" class="form-control !w-auto min-w-52" data-auto-submit>
                 <option value="">Semua Karyawan</option>
                 @foreach ($employeeOptions as $id => $label)
                     <option value="{{ $id }}" @selected((int) $selectedEmployeeId === (int) $id)>{{ $label }}</option>
@@ -71,16 +71,16 @@
                     <tbody>
                         @foreach ($overtimes as $item)
                             <tr>
-                                <td class="font-medium text-slate-900">{{ $item->user->name }}</td>
+                                <td class="font-medium text-slate-900 dark:text-white">{{ $item->user->name }}</td>
                                 <td class="whitespace-nowrap">{{ $item->formatted_date }}</td>
-                                <td class="whitespace-nowrap">{{ $item->started_short }} - {{ $item->ended_short }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $item->started_short }} – {{ $item->ended_short }}</td>
                                 <td><x-ui.badge tone="info">{{ $item->duration_breakdown }}</x-ui.badge></td>
                                 <td>{{ $item->agenda }}</td>
-                                <td class="max-w-xs text-xs">{{ $item->official_note }}</td>
+                                <td class="max-w-xs text-xs text-slate-600 dark:text-slate-300">{{ $item->official_note }}</td>
                                 <td class="text-right">
                                     <form method="POST" action="{{ route('admin.overtimes.destroy', $item) }}" data-confirm="Hapus penugasan lembur ini?">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
+                                        <button type="submit" class="btn btn-soft-danger btn-sm" title="Hapus">
                                             <x-ui.icon name="trash" class="w-4 h-4" />
                                         </button>
                                     </form>
@@ -90,6 +90,7 @@
                     </tbody>
                 </table>
             </div>
+            <x-ui.pagination :paginator="$overtimes" />
         @endif
     </x-ui.card>
 

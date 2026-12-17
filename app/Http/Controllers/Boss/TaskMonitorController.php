@@ -13,6 +13,7 @@ class TaskMonitorController extends Controller
 {
     public function index(Request $request): View
     {
+        $viewMode = $request->string('view')->toString() === 'kanban' ? 'kanban' : 'table';
         $divisionId = $request->integer('division_id') ?: null;
         $employeeId = $request->integer('employee_id') ?: null;
         $statusFilter = $request->string('status')->toString() ?: null;
@@ -34,7 +35,8 @@ class TaskMonitorController extends Controller
             ->when($statusFilter && $statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
             ->when($priorityFilter, fn ($q) => $q->where('priority', $priorityFilter))
             ->latest()
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         return view('admin.tasks.index', [
             'tasks' => $tasks,
@@ -44,6 +46,7 @@ class TaskMonitorController extends Controller
             'selectedEmployeeId' => $employeeId,
             'selectedStatus' => $statusFilter,
             'selectedPriority' => $priorityFilter,
+            'viewMode' => $viewMode,
             'readOnly' => true,
         ]);
     }

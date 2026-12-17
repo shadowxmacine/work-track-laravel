@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EmploymentType;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,15 +16,21 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
+    'employee_code',
     'name',
     'username',
     'email',
     'gender',
+    'phone',
     'password',
     'role',
     'division_id',
     'job_position_id',
     'job_title',
+    'employment_type',
+    'joined_at',
+    'contract_ends_at',
+    'annual_leave_quota',
     'avatar',
     'attendance_unlocked_date',
     'attendance_locked_reason',
@@ -40,6 +47,10 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'employment_type' => EmploymentType::class,
+            'joined_at' => 'date',
+            'contract_ends_at' => 'date',
+            'annual_leave_quota' => 'integer',
             'attendance_unlocked_date' => 'date',
         ];
     }
@@ -82,6 +93,23 @@ class User extends Authenticatable
     public function leaves(): HasMany
     {
         return $this->hasMany(Leave::class);
+    }
+
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
+    public function unreadUserNotificationsCount(): int
+    {
+        return $this->userNotifications()->whereNull('read_at')->count();
+    }
+
+    public function scopeExpiringContracts(Builder $query, int $days = 30): Builder
+    {
+        return $query->whereNotNull('contract_ends_at')
+            ->whereDate('contract_ends_at', '>=', today())
+            ->whereDate('contract_ends_at', '<=', today()->addDays($days));
     }
 
     protected function displayJob(): Attribute

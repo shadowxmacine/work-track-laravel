@@ -34,7 +34,8 @@ class RecapController extends Controller
             ->search($search)
             ->orderBy('role')
             ->orderBy('name')
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         return view('admin.recaps.index', [
             'employees' => $employees,
@@ -50,11 +51,16 @@ class RecapController extends Controller
     {
         $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
-        $records = $employee->attendances()->forMonth($month, 'work_date')->latest('work_date')->get();
+        $paginator = $employee->attendances()
+            ->forMonth($month, 'work_date')
+            ->latest('work_date')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('attendance.history', [
             'employee' => $employee,
-            'groupedAttendances' => $this->recaps->groupByMonth($records, 'work_date'),
+            'groupedAttendances' => $this->recaps->groupByMonth($paginator->getCollection(), 'work_date'),
+            'attendancesPaginator' => $paginator,
             'selectedMonth' => $month,
             'isAdminView' => true,
             'canVerify' => $request->user()->isManager() && $employee->id !== $request->user()->id,
@@ -69,11 +75,17 @@ class RecapController extends Controller
     {
         $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
-        $records = $employee->overtimes()->with('assigner')->forMonth($month, 'overtime_date')->latest('overtime_date')->get();
+        $paginator = $employee->overtimes()
+            ->with('assigner')
+            ->forMonth($month, 'overtime_date')
+            ->latest('overtime_date')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('overtime.index', [
             'employee' => $employee,
-            'groupedOvertimes' => $this->recaps->groupByMonth($records, 'overtime_date'),
+            'groupedOvertimes' => $this->recaps->groupByMonth($paginator->getCollection(), 'overtime_date'),
+            'overtimesPaginator' => $paginator,
             'selectedMonth' => $month,
             'isAdminView' => true,
         ]);
@@ -83,11 +95,17 @@ class RecapController extends Controller
     {
         $this->authorizeEmployee($employee);
         $month = $request->string('month')->toString() ?: null;
-        $records = $employee->activities()->with('task')->forMonth($month, 'logged_date')->latest('logged_date')->get();
+        $paginator = $employee->activities()
+            ->with('task')
+            ->forMonth($month, 'logged_date')
+            ->latest('logged_date')
+            ->paginate(20)
+            ->withQueryString();
 
         return view('activity.index', [
             'employee' => $employee,
-            'groupedActivities' => $this->recaps->groupByMonth($records, 'logged_date'),
+            'groupedActivities' => $this->recaps->groupByMonth($paginator->getCollection(), 'logged_date'),
+            'activitiesPaginator' => $paginator,
             'selectedMonth' => $month,
             'isAdminView' => true,
         ]);
@@ -96,7 +114,7 @@ class RecapController extends Controller
     public function verifyAttendance(VerifyAttendanceRequest $request, Attendance $attendance): RedirectResponse
     {
         $this->authorizeEmployee($attendance->user);
-        $this->attendance->verify($attendance, AttendanceStatus::from($request->validated('status')));
+        $this->attendance->verify($attendance, AttendanceStatus::from($request->validated('status')), $request->user());
 
         return back()->with('success', 'Status verifikasi absensi diperbarui.');
     }
@@ -106,7 +124,7 @@ class RecapController extends Controller
         $this->authorizeEmployee($employee);
         abort_if($employee->id === $request->user()->id, 403);
 
-        $this->attendance->unlockForEmployee($employee);
+        $this->attendance->unlockForEmployee($employee, $request->user());
 
         return back()->with('success', "Akses absensi hari ini untuk {$employee->name} telah dibuka oleh {$request->user()->name}.");
     }

@@ -13,7 +13,7 @@
 @if ($url)
     <button
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200/70 hover:bg-indigo-100 cursor-pointer"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-200/70 dark:ring-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer"
         data-file-preview
         data-file-url="{{ $url }}"
         data-file-ext="{{ $ext }}"

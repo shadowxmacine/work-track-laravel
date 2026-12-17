@@ -41,7 +41,7 @@
                 <a href="{{ route('admin.recaps.index') }}" class="btn btn-secondary btn-sm">Reset</a>
             @endif
 
-            <span class="text-xs font-medium text-slate-500 ml-auto">Menampilkan {{ $employees->count() }} karyawan</span>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 ml-auto">Menampilkan {{ $employees->total() }} karyawan</span>
         </form>
 
         @if ($employees->isEmpty())
@@ -56,38 +56,37 @@
                 <table id="recaps-table" class="data-table">
                     <thead>
                         <tr>
-                            <th>No</th>
                             <th>Karyawan</th>
-                            <th>Bidang</th>
-                            <th>Jabatan</th>
-                            <th>Total Rekap</th>
+                            <th>Bidang &amp; Jabatan</th>
+                            <th>Ringkasan Rekap</th>
                             <th class="text-right">Lihat Detail / Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($employees as $employee)
                             <tr>
-                                <td>{{ $loop->iteration }}</td>
                                 <td>
                                     <div class="flex items-center gap-2.5">
                                         <x-ui.avatar :user="$employee" />
                                         <div>
-                                            <p class="font-medium text-slate-900">{{ $employee->name }}</p>
-                                            <p class="text-xs text-slate-500">{{ $employee->username }}</p>
+                                            <p class="font-medium text-slate-900 dark:text-white">{{ $employee->name }}</p>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400">{{ $employee->employee_code ?: $employee->username }}</p>
                                             @if ($employee->attendance_locked_reason)
                                                 <x-ui.badge tone="warning">Absensi Terkunci</x-ui.badge>
                                             @endif
                                         </div>
                                     </div>
                                 </td>
-                                <td class="text-xs text-slate-600">{{ $employee->division_name }}</td>
-                                <td>{{ $employee->display_job }}</td>
                                 <td>
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <x-ui.badge tone="success">{{ $employee->attendances_count }} Absen</x-ui.badge>
-                                        <x-ui.badge tone="warning">{{ $employee->overtimes_count }} Lembur</x-ui.badge>
-                                        <x-ui.badge tone="info">{{ $employee->activities_count }} Aktivitas</x-ui.badge>
-                                        <x-ui.badge tone="purple">{{ $employee->tasks_count }} Tugas</x-ui.badge>
+                                    <p class="font-medium text-slate-800 dark:text-slate-200">{{ $employee->display_job }}</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ $employee->division_name }}</p>
+                                </td>
+                                <td>
+                                    <div class="flex flex-wrap gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                                        <span class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium">{{ $employee->attendances_count }} Absen</span>
+                                        <span class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium">{{ $employee->overtimes_count }} Lembur</span>
+                                        <span class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium">{{ $employee->activities_count }} Aktivitas</span>
+                                        <span class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium">{{ $employee->tasks_count }} Tugas</span>
                                     </div>
                                 </td>
                                 <td class="text-right whitespace-nowrap">
@@ -95,24 +94,15 @@
                                         @if ($canUnlock && ($employee->attendance_locked_reason || ($alphaAlerts ?? collect())->contains('id', $employee->id)))
                                             <form method="POST" action="{{ route('admin.recaps.unlock', $employee) }}" data-confirm="Buka akses absensi hari ini untuk {{ $employee->name }}?">
                                                 @csrf
-                                                <button type="submit" class="btn btn-danger btn-sm" title="Buka Akses Absen">
-                                                    <x-ui.icon name="unlock" class="w-4 h-4" />
+                                                <button type="submit" class="btn btn-soft-warning btn-sm" title="Buka Akses Absen">
+                                                    <x-ui.icon name="unlock" class="w-3.5 h-3.5" />
                                                     Buka Absen
                                                 </button>
                                             </form>
                                         @endif
-                                        <a href="{{ route('admin.recaps.attendance', $employee) }}" class="btn btn-success btn-sm" title="Rekap Absensi">
-                                            <x-ui.icon name="calendar" class="w-4 h-4" />
-                                            Absen
-                                        </a>
-                                        <a href="{{ route('admin.recaps.overtime', $employee) }}" class="btn btn-warning btn-sm" title="Rekap Lembur">
-                                            <x-ui.icon name="clock" class="w-4 h-4" />
-                                            Lembur
-                                        </a>
-                                        <a href="{{ route('admin.recaps.activity', $employee) }}" class="btn btn-primary btn-sm" title="Rekap Aktivitas">
-                                            <x-ui.icon name="clipboard" class="w-4 h-4" />
-                                            Aktivitas
-                                        </a>
+                                        <a href="{{ route('admin.recaps.attendance', $employee) }}" class="btn btn-secondary btn-sm">Absen</a>
+                                        <a href="{{ route('admin.recaps.overtime', $employee) }}" class="btn btn-secondary btn-sm">Lembur</a>
+                                        <a href="{{ route('admin.recaps.activity', $employee) }}" class="btn btn-secondary btn-sm">Aktivitas</a>
                                     </div>
                                 </td>
                             </tr>
@@ -120,6 +110,7 @@
                     </tbody>
                 </table>
             </div>
+            <x-ui.pagination :paginator="$employees" />
         @endif
     </x-ui.card>
 </x-layouts.app>

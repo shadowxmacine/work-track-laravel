@@ -61,7 +61,7 @@ class FileController extends Controller
     public function briefAttachment(Request $request, ClientBrief $brief): BinaryFileResponse
     {
         $viewer = $request->user();
-        $brief->loadMissing('creator', 'task');
+        $brief->loadMissing('creator', 'tasks');
 
         abort_unless(
             $viewer && (
@@ -72,7 +72,7 @@ class FileController extends Controller
                 || $viewer->id === $brief->supervisor_id
                 || ($brief->division_id && $viewer->division_id === $brief->division_id)
                 || ($brief->creator?->division_id && $viewer->division_id === $brief->creator->division_id)
-                || ($brief->task && $viewer->id === $brief->task->user_id)
+                || $brief->tasks->contains('user_id', $viewer->id)
             ),
             403
         );

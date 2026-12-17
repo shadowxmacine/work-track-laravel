@@ -107,12 +107,15 @@ class ViewsRenderTest extends TestCase
         ]);
 
         foreach ([$intern, $employee, $marketing] as $exec) {
-            foreach (['dashboard', 'attendance.index', 'attendance.history', 'briefs.index', 'tasks.index', 'activity.index', 'leaves.index'] as $route) {
+            foreach (['dashboard', 'attendance.index', 'attendance.history', 'briefs.index', 'tasks.index', 'activity.index', 'leaves.index', 'profile.edit', 'notifications.index'] as $route) {
                 $this->actingAs($exec)->get(route($route))->assertOk();
             }
+            $this->actingAs($exec)->get(route('leaves.index', ['view' => 'calendar']))->assertOk();
+            $this->actingAs($exec)->get(route('tasks.index', ['view' => 'kanban']))->assertOk();
+            $this->actingAs($exec)->get(route('briefs.index', ['view' => 'kanban']))->assertOk();
         }
 
-        foreach (['dashboard', 'attendance.index', 'attendance.history', 'briefs.index', 'leaves.index', 'admin.tasks.index', 'admin.employees.index', 'admin.recaps.index'] as $route) {
+        foreach (['dashboard', 'attendance.index', 'attendance.history', 'briefs.index', 'leaves.index', 'admin.tasks.index', 'admin.employees.index', 'admin.recaps.index', 'profile.edit', 'notifications.index'] as $route) {
             $this->actingAs($supervisor)->get(route($route))->assertOk();
         }
 
@@ -122,21 +125,26 @@ class ViewsRenderTest extends TestCase
                 route('attendance.index'),
                 route('attendance.history'),
                 route('briefs.index'),
+                route('briefs.index', ['view' => 'kanban']),
                 route('leaves.index'),
                 route('admin.tasks.index'),
+                route('admin.tasks.index', ['view' => 'kanban']),
                 route('admin.overtimes.index'),
                 route('admin.leaves.index'),
+                route('admin.leaves.index', ['view' => 'calendar']),
                 route('admin.employees.index'),
                 route('admin.recaps.index'),
                 route('admin.recaps.attendance', $employee),
                 route('admin.recaps.overtime', $employee),
                 route('admin.recaps.activity', $employee),
+                route('profile.edit'),
+                route('notifications.index'),
             ] as $url) {
                 $this->actingAs($leader)->get($url)->assertOk();
             }
         }
 
-        // HRD pages render OK
+        // HRD pages render OK (including holidays & audit logs)
         foreach ([
             route('dashboard'),
             route('attendance.index'),
@@ -146,6 +154,10 @@ class ViewsRenderTest extends TestCase
             route('admin.leaves.index'),
             route('admin.employees.index'),
             route('admin.recaps.index'),
+            route('holidays.index'),
+            route('audit-logs.index'),
+            route('profile.edit'),
+            route('notifications.index'),
         ] as $url) {
             $this->actingAs($hrd)->get($url)->assertOk();
         }
@@ -158,13 +170,19 @@ class ViewsRenderTest extends TestCase
             route('leaves.index'),
             route('briefs.index'),
             route('boss.leaves.index'),
+            route('boss.leaves.index', ['view' => 'calendar']),
             route('boss.tasks.index'),
+            route('boss.tasks.index', ['view' => 'kanban']),
             route('boss.positions.index'),
             route('admin.employees.index'),
             route('admin.recaps.index'),
             route('admin.recaps.attendance', $employee),
             route('admin.recaps.overtime', $employee),
             route('admin.recaps.activity', $employee),
+            route('holidays.index'),
+            route('audit-logs.index'),
+            route('profile.edit'),
+            route('notifications.index'),
         ] as $url) {
             $this->actingAs($direksi)->get($url)->assertOk();
         }
@@ -181,6 +199,10 @@ class ViewsRenderTest extends TestCase
             route('admin.recaps.attendance', $employee),
             route('admin.recaps.overtime', $employee),
             route('admin.recaps.activity', $employee),
+            route('holidays.index'),
+            route('audit-logs.index'),
+            route('profile.edit'),
+            route('notifications.index'),
         ] as $url) {
             $this->actingAs($owner)->get($url)->assertOk();
         }

@@ -21,11 +21,12 @@ Aplikasi web terpadu untuk manajemen **absensi harian berbasis jendela waktu (`0
 
 ---
 
-## Tech Stack
+## Tech Stack & Sistem Desain
 
 - **Backend:** PHP 8.3+, Laravel Framework 13 (`^13.0`), PhpSpreadsheet (`^5.12`) untuk ekspor `.xlsx`
-- **Frontend:** Laravel Blade Components, Tailwind CSS v4 (`@tailwindcss/vite`), Vanilla ES6 JS Modules, Vite 7 (`^7.0.7`)
-- **Database:** MySQL (`absensi_laravel`) untuk lokal/produksi (`Asia/Jakarta`), SQLite `:memory:` untuk PHPUnit
+- **Frontend:** Laravel Blade Components, Tailwind CSS v4 (`@tailwindcss/vite`), **Plus Jakarta Sans** & **Inter** (bundled via `@fontsource`), Modular ES6 JS, Vite 7 (`^7.0.7`)
+- **UI/UX:** **Clean Neutral SaaS** (*Linear / Humaans style*) dengan dukungan **Dark / Light Mode**, **Collapsible Sticky Sidebar**, **Quick Search (`Ctrl+K`)**, **Mobile Bottom Navigation**, **Slide-Over Drawers**, **Kanban Board View**, **Kalender Tim Cuti**, dan **Analitik Ketepatan SVG (Donut + Tren 7 Hari)**
+- **Database:** MySQL (`absensi_laravel`, timezone `Asia/Jakarta`), SQLite `:memory:` untuk PHPUnit
 - **Testing & Code Style:** PHPUnit 12 (`^12.5.12`), Laravel Pint (`^1.27`)
 
 ---
@@ -95,8 +96,10 @@ flowchart TD
 
 **Ringkasan mekanisme absensi:**
 - **Batas waktu masuk:** `07:00:00 – 10:00:00 WIB` (`AttendanceService`). Melewati `10:00:00 WIB`, tombol absen masuk dinonaktifkan untuk Level 1–5 dan status hari tersebut tercatat **`Alpha`**.
-- **Notifikasi `Alpha`:** Setelah `10:00 WIB`, `AppServiceProvider` dan `DashboardController` otomatis mendeteksi staf yang belum absen masuk hari itu dan tidak sedang menjalani cuti disetujui, lalu menampilkannya sebagai **badge peringatan di Topbar**, panel **`#alpha-alerts` di Dashboard**, dan **Rekap Tim**.
-- **Pembukaan akses (`Buka Akses Absen`):** Manajer, GM, atau HRD dapat membuka akses absen staf melalui rute `POST /karyawan/{employee}/buka-absen` (`RecapController::unlockAttendance`), sehingga staf yang terlambat lewat jam 10:00 atau terkunci karena cuti melebihi batas tetap bisa absen atas konfirmasi atasan.
+- **Mode Kerja & Lokasi Opsional:** Staf memilih mode kerja (**`WFO`**, **`WFH`**, atau **`Dinas Luar`**) serta label lokasi / koordinat GPS opsional dan pencatatan IP saat *Absen Masuk*.
+- **Analitik & Grafik Kehadiran:** Dashboard dan `/absen` menampilkan **Donut Breakdown & Grafik Tren 7 Hari Terakhir** (`Tepat Waktu`, `Hadir`, `Terlambat`, `Alpha`).
+- **Notifikasi `Alpha` & In-App Center:** Setelah `10:00 WIB`, `AppServiceProvider` dan `DashboardController` otomatis mendeteksi staf yang belum absen masuk hari itu dan tidak sedang menjalani cuti disetujui, lalu menampilkannya sebagai **badge peringatan di Topbar**, panel **`#alpha-alerts` di Dashboard**, dan **Rekap Tim**.
+- **Pembukaan akses (`Buka Akses Absen`):** Manajer, GM, atau HRD dapat membuka akses absen staf melalui rute `POST /karyawan/{employee}/buka-absen` (`RecapController::unlockAttendance`) serta tercatat otomatis di **Audit Log** & **Notifikasi**.
 - **Absen keluar & verifikasi:** Absen keluar dapat dikirim kapan saja setelah absen masuk beserta catatan pekerjaan harian, lalu diverifikasi (`Menunggu` / `Disetujui` / `Ditolak`) oleh Supervisor/Manajer/GM terkait.
 
 ---
@@ -119,7 +122,9 @@ flowchart LR
     R -- "Level 6 (Direksi)" --> V3["Izin / Pemberitahuan Direksi langsung ke Owner<br/>(tanpa penguncian absen)"]
 ```
 
-**Detail aturan cuti (`LeaveType`, `StoreLeaveRequest`, `LeaveService`, `leave-form.js`):**
+**Detail aturan cuti (`LeaveType`, `HolidayService`, `StoreLeaveRequest`, `LeaveService`, `leave-form.js`):**
+- **Kuota Cuti Tahunan & Libur Nasional:** Setiap karyawan memiliki kuota cuti tahunan (`annual_leave_quota`, default `12` hari/tahun). Sistem menghitung **`working_days_count`** dengan mengecualikan akhir pekan serta tanggal merah di tabel `holidays` (`/hr/libur`).
+- **Kalender Tim & Deteksi Bentrok:** Halaman cuti memiliki tab **Kalender Tim** + widget **Who's Out Today** di dashboard pimpinan, serta peringatan otomatis apabila rekan satu divisi cuti di tanggal yang sama.
 - **Owner (`owner`):** Tidak memiliki halaman maupun fitur pengajuan cuti (`403`).
 - **Cuti Melahirkan:** Hanya muncul pada dropdown dan lolos validasi jika pengguna berjenis kelamin **Perempuan (`gender = 'P'`)**.
 - **Penguncian absensi otomatis:** Jika staf Level 1–5 mengajukan **Cuti Hari Raya** (di `Cuti Tahunan` maupun `Cuti Khusus`) atau **Izin Sakit** lebih dari **7 hari**, `exceeds_limit` ditandai `true` dan `attendance_locked_reason` aktif pada user hingga Manajer / GM / HRD menekan **Buka Akses Absen**.
@@ -151,17 +156,19 @@ sequenceDiagram
     K-->>P: Status Task & ClientBrief otomatis Selesai [Tahap 6/6]
 ```
 
-2. **Penugasan Internal Langsung (`/admin/tugas`):** Supervisor (ke Level 1–2 divisinya), Manajer (ke Level 1–3 divisinya), dan GM (ke Level 1–4 lintas divisi) tetap dapat memberi tugas langsung dengan foto referensi opsional.
-3. **Pelaksanaan & Modal Pratinjau Berkas (`FileController` & `file-preview.js`):** Saat karyawan mencatat progres harian atau menyelesaikan tugas beserta foto/PDF bukti (`/tugas`), seluruh lampiran dibuka lewat tombol **`x-ui.file-button`** di dalam **pop-up modal pratinjau** tanpa membuka halaman baru yang error.
+2. **Penugasan Internal Langsung (`/admin/tugas`) & Tampilan Kanban:** Supervisor (ke Level 1–2 divisinya), Manajer (ke Level 1–3 divisinya), dan GM (ke Level 1–4 lintas divisi) dapat memberi tugas langsung; halaman tugas & brief mendukung tab **Tabel / Kanban** + **Slide-Over Drawer**.
+3. **Pemecahan Sub-Tugas & Diskusi Brief:** Satu *ClientBrief* dapat dipecah Supervisor menjadi beberapa sub-tugas ke anggota berbeda (`BriefComment` untuk diskusi/revisi), dan status *Brief* baru otomatis menjadi `Completed` setelah seluruh sub-tugas selesai.
+4. **Pelaksanaan & Modal Pratinjau Berkas (`FileController` & `file-preview.js`):** Saat karyawan mencatat progres harian atau menyelesaikan tugas beserta foto/PDF bukti (`/tugas`), seluruh lampiran dibuka lewat tombol **`x-ui.file-button`** di dalam **pop-up modal pratinjau**.
 
 ---
 
-### D. Alur HRD, Owner & Card Bidang Jabatan
+### D. Alur HRD, Profil Mandiri, Notifikasi, Audit Log & Owner
 
-- **HRD (`/karyawan` & `/rekap`):**
-  - Merekrut karyawan baru sekaligus mengisi profil lengkap (`Nama`, `Jenis Kelamin L/P`, `Username`, `Email`, `Role Level 1–4`, `Bidang Divisi`, `Jabatan`, `Foto Profil/Avatar`).
-  - Memperbarui profil/mutasi jabatan staf, membuka akses absen staf yang terkunci, memverifikasi cuti staf, hingga **memecat / menghapus data staf Level 1–4**.
-  - `Supervisor` dan `Manajer` tetap bisa melihat halaman daftar tim (`/karyawan`) dalam divisinya (tanpa tombol tambah/edit/hapus akun).
+- **HRD (`/karyawan`, `/hr/libur`, `/log-aktivitas`):**
+  - Merekrut karyawan baru sekaligus mengisi profil kepegawaian lengkap (`NIP/Kode Karyawan`, `Nama`, `Jenis Kelamin L/P`, `No HP`, `Status Kerja Tetap/Kontrak/Magang/PKL`, `Tgl Masuk`, `Akhir Kontrak/PKL`, `Kuota Cuti Tahunan`, `Role Level 1–4`, `Bidang Divisi`, `Jabatan`, `Foto Profil`).
+  - Memantau pengingat kontrak / masa magang & PKL yang segera berakhir (`<= 30 hari`), mengelola **Hari Libur Nasional**, memantau **Audit Log Sistem**, memperbarui jabatan, hingga memberhentikan staf Level 1–4.
+- **Profil Mandiri & Pusat Notifikasi (`/profil`, `/notifikasi`):**
+  - Seluruh akun dapat memperbarui nama, kontak, foto profil, mengganti password secara mandiri (`ProfileController`), dan melihat riwayat notifikasi masuk beserta lonceng topbar (`NotificationController`).
 - **Owner & Direksi (`/boss/jabatan`):**
   - Tampilan daftar **Bidang & Jabatan** berbentuk **kartu per divisi (`.division-card`)** dengan **sub-kartu per role (`.role-subcard`)**.
   - Validasi frontend (`initDivisionRoleGuard`, `initPositionCascade`) + backend (`StoreJobPositionRequest`, `ValidatesDivisionPosition`) menjamin jabatan divisi operasional (IT, Accounting, Pemasaran) tidak tercampur dengan role Direksi, HRD/GM, atau Owner.
@@ -173,16 +180,19 @@ sequenceDiagram
 | Rute | Akses Role | Fungsi Utama |
 | :--- | :--- | :--- |
 | `/login`, `/logout` | Guest / Auth | Autentikasi & redirect otomatis (Eksekutor ke `/absen`, Pimpinan/HRD/Owner ke `/dashboard`). |
-| `/dashboard` | Semua Role | Ringkasan kehadiran, widget cepat, notif `Alpha`, notif kunci cuti, monitoring klien/tim sesuai role. |
-| `/absen`, `/presensi` | Level 1–6 | Absen masuk/keluar (`07:00–10:00` WIB untuk staf), riwayat bulanan, edit catatan, ekspor Excel pribadi. |
-| `/cuti` | Level 1–6 | Formulir cuti dinamis (`Cuti Tahunan`, `Izin Sakit`, `Cuti Khusus`) / Pemberitahuan Direksi & stepper status. |
-| `/brief-klien` | Semua Role | Alur penugasan klien berantai (`Pemasaran -> GM -> Manajer -> Supervisor -> Karyawan`). |
-| `/tugas`, `/aktivitas/rekap` | Level 1–4 | Tugas aktif dari atasan, catat progres harian, selesaikan dengan bukti & modal pratinjau berkas. |
-| `/admin/tugas`, `/admin/lembur` | Level 3–5 (`lembur`: 4–5) | Pemberian tugas internal & jadwal lembur karyawan (Manajer/GM). |
-| `/admin/cuti` | Manajer, GM, HRD | Verifikasi awal pengajuan cuti staf sebelum diputuskan Direksi / Owner. |
-| `/rekap`, `/karyawan/{employee}/buka-absen` | Level 3–7 & HRD | Rekap tim, verifikasi absen, daftar `Alpha` >10:00, tombol Buka Akses Absen, ekspor Excel tim. |
-| `/karyawan` | Level 3–7 & HRD | Daftar tim; manajemen CRUD staf, profil, gender & avatar oleh `HRD` (L1–4), `Direksi` (L1–5), `Owner` (L1–7). |
-| `/boss/jabatan`, `/boss/cuti`, `/boss/tugas` | Direksi & Owner | Pengelolaan Card Bidang & Jabatan, keputusan cuti final, dan pantau seluruh tugas perusahaan. |
+| `/dashboard` | Semua Role | Ringkasan kehadiran, analitik SVG, Who's Out, pengingat kontrak, notif `Alpha`, dan monitoring sesuai role. |
+| `/profil` | Semua Role | Profil kepegawaian pribadi, sisa kuota cuti, upload foto profil, dan ganti password mandiri. |
+| `/notifikasi` | Semua Role | Pusat riwayat notifikasi (cuti, tugas, brief, HRD) & shortcut tandai dibaca. |
+| `/absen`, `/presensi` | Level 1–6 | Absen masuk/keluar (`WFO`/`WFH`/`Dinas Luar` + GPS opsional, `07:00–10:00` WIB), riwayat ber-pagination, ekspor Excel. |
+| `/cuti` | Level 1–6 | Formulir cuti dinamis, kuota tahunan otomatis, kalender tim + libur nasional, dan drawer detail. |
+| `/brief-klien` | Semua Role | Alur penugasan klien berantai (Tabel & Kanban), pemecahan sub-tugas, & thread diskusi brief. |
+| `/tugas`, `/aktivitas/rekap` | Level 1–4 | Tugas aktif (Tabel & Kanban), drawer progres, bukti selesai & modal pratinjau berkas. |
+| `/admin/tugas`, `/admin/lembur` | Level 3–5 (`lembur`: 4–5) | Pemberian tugas internal (Tabel/Kanban + Drawer) & jadwal lembur karyawan (Manajer/GM). |
+| `/admin/cuti` | Manajer, GM, HRD | Verifikasi awal pengajuan cuti, deteksi bentrok cuti satu divisi, kalender tim & buka kunci absen. |
+| `/rekap`, `/karyawan/{employee}/buka-absen` | Level 3–7 & HRD | Rekap tim ber-pagination, verifikasi absen, daftar `Alpha` >10:00, Buka Akses Absen, ekspor Excel. |
+| `/karyawan` | Level 3–7 & HRD | Manajemen CRUD staf, NIP, kontrak, kuota cuti & avatar oleh `HRD` (L1–4), `Direksi` (L1–5), `Owner` (L1–7). |
+| `/hr/libur`, `/log-aktivitas` | HRD, Direksi, Owner | Pengelolaan Hari Libur Nasional/Perusahaan serta jejak Audit Log sistem. |
+| `/boss/jabatan`, `/boss/cuti`, `/boss/tugas` | Direksi & Owner | Card Bidang & Jabatan, keputusan cuti final + kalender perusahaan, dan pantau tugas lintas divisi. |
 
 ---
 
@@ -190,12 +200,12 @@ sequenceDiagram
 
 Prinsip codebase: **1 file = 1 tanggung jawab/bahasa** (Blade bersih tanpa `<script>`, `<style>`, `onclick=`, atau `style=` inline).
 
-- **`app/Enums/`:** `UserRole`, `CareerLevel`, `PunctualityStatus`, `AttendanceStatus`, `LeaveType`, `LeaveStatus`, `TaskPriority`, `ActivityStatus`, `ClientBriefStatus`.
-- **`app/Services/`:** `AttendanceService` (jendela waktu, `Alpha` & unlock), `LeaveService` (validasi durasi & lock cuti), `TaskService` (sinkron selesai tugas & `ClientBrief`), `RecapService`, `ExcelExportService`.
-- **`app/Http/Controllers/`:** Pemisahan jelas antara user (`AttendanceController`, `LeaveController`, `TaskController`, `ActivityController`, `ClientBriefController`, `FileController`), manajemen (`Admin\*`), dan eksekutif (`Boss\*`).
-- **`resources/css/`:** `app.css`, `base/theme.css`, `layout/shell.css` (sidebar sticky), `components/ui.css` (card divisi, badge, modal, tabel).
-- **`resources/js/modules/`:** `sidebar.js`, `modal.js`, `file-preview.js`, `leave-form.js`, `position-filter.js`, `filter.js`, `clock.js`, `confirm.js`, `toast.js`.
-- **`database/migrations/` & `database/seeders/`:** Skema lengkap termasuk `2026_12_02_000001_add_hrd_attendance_leave_and_client_brief_columns.php`, `DivisionPositionSeeder`, `UserSeeder`, `DemoSeeder`.
+- **`app/Enums/`:** `UserRole`, `CareerLevel`, `EmploymentType`, `WorkMode`, `PunctualityStatus`, `AttendanceStatus`, `LeaveType`, `LeaveStatus`, `TaskPriority`, `ActivityStatus`, `ClientBriefStatus`.
+- **`app/Services/`:** `AttendanceService`, `LeaveService`, `HolidayService`, `TaskService`, `RecapService`, `NotificationService`, `AuditService`, `ExcelExportService`.
+- **`app/Http/Controllers/`:** User (`AttendanceController`, `LeaveController`, `TaskController`, `ActivityController`, `ClientBriefController`, `ProfileController`, `NotificationController`, `FileController`), Manajemen/HR (`Admin\*`, `HolidayController`, `AuditLogController`), dan Eksekutif (`Boss\*`).
+- **`resources/css/`:** `app.css` (`@fontsource` + Tailwind v4 `@custom-variant dark`), `base/theme.css`, `layout/shell.css`, `components/ui.css` (drawer, kanban, calendar, command palette, dark tokens).
+- **`resources/js/modules/`:** `theme.js`, `sidebar.js`, `modal.js`, `drawer.js`, `dropdown.js`, `command-palette.js`, `geolocation.js`, `file-preview.js`, `leave-form.js`, `position-filter.js`, `filter.js`, `clock.js`, `confirm.js`, `toast.js`.
+- **`database/migrations/` & `database/seeders/`:** Termasuk `2026_12_16_000001_upgrade_hris_features_and_workforce_tables.php`, `DivisionPositionSeeder`, `HolidaySeeder`, `UserSeeder`, `DemoSeeder`.
 
 ---
 
@@ -247,5 +257,5 @@ php artisan test
 npm run build
 ```
 
-- **`php artisan test`**: Menguji skenario autentikasi, alur absensi (`07:00–10:00`, `Alpha`, notif, unlock, pengecualian Owner & kebebasan Direksi), aturan cuti dinamis (`Melahirkan`, `Izin Sakit`, `Hari Raya > 7 hari`, `Other`, cuti Level 5 & Direksi), alur klien berantai 6 tahap, manajemen HRD/Owner/Direksi, isolasi divisi, ekspor Excel, dan render halaman seluruh role.
-- **Dokumentasi histori upgrade sebelumnya:** [docs/DOKUMENTASI_UPGRADE.md](docs/DOKUMENTASI_UPGRADE.md)
+- **`php artisan test`**: Menguji skenario autentikasi, alur absensi (`07:00–10:00`, `WFO/WFH`, `Alpha`, notif, unlock, pengecualian Owner & kebebasan Direksi), aturan cuti dinamis (`Melahirkan`, `Izin Sakit`, `Hari Raya > 7 hari`, `Other`, kuota cuti & libur nasional, cuti Level 5 & Direksi), alur klien berantai 6 tahap + split sub-tugas + diskusi & Kanban, profil mandiri & notifikasi, audit log, manajemen HRD/Owner/Direksi, isolasi divisi, ekspor Excel, dan render halaman seluruh role.
+- **Dokumentasi teknis lengkap:** [docs/DOKUMENTASI_UPGRADE.md](docs/DOKUMENTASI_UPGRADE.md)

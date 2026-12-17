@@ -27,8 +27,8 @@
         </svg>
     </button>
 
-    <h3 class="mt-3.5 text-sm font-semibold text-slate-900">{{ $title }}</h3>
-    <p class="mt-1 text-sm text-slate-500 max-w-md mx-auto">{{ $description }}</p>
+    <h3 class="mt-3.5 text-sm font-semibold text-slate-900 dark:text-white">{{ $title }}</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">{{ $description }}</p>
 
     <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
         @if ($slot->isNotEmpty())
@@ -36,7 +36,7 @@
         @endif
         <button
             type="button"
-            class="btn btn-ghost btn-sm text-indigo-600"
+            class="btn btn-ghost btn-sm text-indigo-600 dark:text-indigo-400"
             data-empty-guide
             data-guide-title="{{ $resolvedGuideTitle }}"
             data-guide-body="{{ $resolvedGuide }}"

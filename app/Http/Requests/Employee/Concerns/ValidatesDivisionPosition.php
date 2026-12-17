@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Employee\Concerns;
 
+use App\Enums\EmploymentType;
 use App\Enums\UserRole;
 use App\Models\JobPosition;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,13 @@ trait ValidatesDivisionPosition
     protected function divisionPositionRules(): array
     {
         return [
+            'employee_code' => ['sometimes', 'nullable', 'string', 'max:30'],
             'gender' => ['sometimes', 'nullable', Rule::in(['L', 'P'])],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'employment_type' => ['sometimes', 'nullable', Rule::enum(EmploymentType::class)],
+            'joined_at' => ['sometimes', 'nullable', 'date'],
+            'contract_ends_at' => ['sometimes', 'nullable', 'date', Rule::when($this->filled('joined_at'), ['after_or_equal:joined_at'])],
+            'annual_leave_quota' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:30'],
             'role' => ['required', Rule::enum(UserRole::class)],
             'division_id' => ['required', 'exists:divisions,id'],
             'job_position_id' => ['required', 'exists:job_positions,id'],

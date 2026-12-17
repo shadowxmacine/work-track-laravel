@@ -35,10 +35,10 @@
     </x-ui.badge>
     <div class="step-trail" data-tooltip="{{ $tooltip }}">
         <span class="step-dot {{ $step1 }}"></span>
-        <span class="text-slate-300">&rarr;</span>
+        <span class="text-slate-300 dark:text-slate-600">&rarr;</span>
         <span class="step-dot {{ $step2 }}"></span>
-        <span class="text-slate-300">&rarr;</span>
+        <span class="text-slate-300 dark:text-slate-600">&rarr;</span>
         <span class="step-dot {{ $step3 }}"></span>
-        <span class="ml-1 text-[10px] text-slate-500">Alur 3 Tahap</span>
+        <span class="ml-1 text-[10px] text-slate-500 dark:text-slate-400">Alur 3 Tahap</span>
     </div>
 </div>

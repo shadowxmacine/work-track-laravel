@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ActivityStatus;
 use App\Enums\ClientBriefStatus;
+use App\Models\ClientBrief;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -11,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class TaskService
 {
+    public function __construct(
+        private readonly NotificationService $notifications,
+        private readonly AuditService $audit,
+    ) {}
+
     public function assign(User $manager, array $data, ?UploadedFile $attachment = null): Task
     {
         $employee = User::findOrFail($data['user_id']);
@@ -18,12 +24,29 @@ class TaskService
 
         $payload = collect($data)->except('attachment')->all();
 
-        return Task::create([
+        $task = Task::create([
             ...$payload,
             'assigned_by' => $manager->id,
             'status' => ActivityStatus::Process,
             'attachment' => $attachment?->store('tasks', 'public'),
         ]);
+
+        $this->notifications->notify(
+            $employee,
+            'task',
+            'Penugasan Baru',
+            "{$manager->name} memberikan tugas: {$task->title} (Tenggat {$task->due_date->format('d M Y')}).",
+            route('tasks.index')
+        );
+
+        $this->audit->log(
+            $manager,
+            'task.assigned',
+            $task,
+            "Menugaskan '{$task->title}' kepada {$employee->name}."
+        );
+
+        return $task;
     }
 
     public function completeWithProof(Task $task, array $data, ?UploadedFile $proofFile = null): Task
@@ -44,9 +67,7 @@ class TaskService
             'completed_at' => $now,
         ]);
 
-        if ($task->client_brief_id) {
-            $task->clientBrief?->update(['status' => ClientBriefStatus::Completed]);
-        }
+        $this->syncClientBriefStatus($task->client_brief_id);
 
         $hasOpenProgress = $task->activities()
             ->where('status', ActivityStatus::Process)
@@ -81,10 +102,27 @@ class TaskService
                 ->update($updateData);
         }
 
+        if ($task->assigner) {
+            $this->notifications->notify(
+                $task->assigner,
+                'task',
+                'Tugas Selesai Dilaporkan',
+                "{$task->user?->name} menuntaskan tugas '{$task->title}' beserta bukti penyelesaian.",
+                route('admin.tasks.index')
+            );
+        }
+
+        $this->audit->log(
+            $task->user,
+            'task.completed',
+            $task,
+            "{$task->user?->name} menuntaskan tugas '{$task->title}'."
+        );
+
         return $task;
     }
 
-    public function toggleStatus(Task $task): Task
+    public function toggleStatus(Task $task, ?User $actor = null): Task
     {
         $next = $task->status->next();
         $now = now();
@@ -94,13 +132,7 @@ class TaskService
             'completed_at' => $next === ActivityStatus::Completed ? $now : null,
         ]);
 
-        if ($task->client_brief_id) {
-            $task->clientBrief?->update([
-                'status' => $next === ActivityStatus::Completed
-                    ? ClientBriefStatus::Completed
-                    : ClientBriefStatus::AssignedToStaff,
-            ]);
-        }
+        $this->syncClientBriefStatus($task->client_brief_id);
 
         if ($next === ActivityStatus::Completed) {
             $hasOpenProgress = $task->activities()
@@ -131,6 +163,32 @@ class TaskService
             }
         }
 
+        $this->audit->log(
+            $actor,
+            'task.toggled',
+            $task,
+            "Status tugas '{$task->title}' diubah menjadi {$next->label()}."
+        );
+
         return $task;
+    }
+
+    private function syncClientBriefStatus(?int $briefId): void
+    {
+        if (! $briefId) {
+            return;
+        }
+
+        $brief = ClientBrief::find($briefId);
+        if (! $brief) {
+            return;
+        }
+
+        $allCompleted = $brief->tasks()->exists()
+            && ! $brief->tasks()->where('status', '!=', ActivityStatus::Completed->value)->exists();
+
+        $brief->update([
+            'status' => $allCompleted ? ClientBriefStatus::Completed : ClientBriefStatus::AssignedToStaff,
+        ]);
     }
 }

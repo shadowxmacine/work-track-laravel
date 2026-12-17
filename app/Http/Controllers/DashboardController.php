@@ -11,6 +11,7 @@ use App\Models\Leave;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Services\LeaveService;
 use App\Services\RecapService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,6 +21,7 @@ class DashboardController extends Controller
     public function __construct(
         private readonly RecapService $recaps,
         private readonly AttendanceService $attendance,
+        private readonly LeaveService $leaves,
     ) {}
 
     public function __invoke(Request $request): View
@@ -27,12 +29,17 @@ class DashboardController extends Controller
         $user = $request->user();
         $alphaAlerts = $this->attendance->alphaAlertsFor($user);
         $lockedLeaveStaff = $this->attendance->lockedLeaveStaffFor($user);
+        $attendanceBreakdown = $this->recaps->attendanceBreakdown($user, 14);
+        $whoIsOutToday = $this->recaps->whoIsOutToday($user);
 
         if ($user->isBoss()) {
             return view('dashboard.boss', [
                 'summary' => $this->recaps->managementSummary($user),
                 'alphaAlerts' => $alphaAlerts,
                 'lockedLeaveStaff' => $lockedLeaveStaff,
+                'attendanceBreakdown' => $attendanceBreakdown,
+                'whoIsOutToday' => $whoIsOutToday,
+                'expiringContracts' => $this->recaps->expiringContractsFor($user),
                 'todayAttendances' => Attendance::with(['user.division', 'user.jobPosition'])
                     ->whereDate('work_date', today())
                     ->latest('clock_in')
@@ -60,6 +67,9 @@ class DashboardController extends Controller
                 'summary' => $this->recaps->managementSummary($user),
                 'alphaAlerts' => $alphaAlerts,
                 'lockedLeaveStaff' => $lockedLeaveStaff,
+                'attendanceBreakdown' => $attendanceBreakdown,
+                'whoIsOutToday' => $whoIsOutToday,
+                'expiringContracts' => $this->recaps->expiringContractsFor($user),
                 'pendingBriefsCount' => $pendingBriefsCount,
                 'todayAttendances' => Attendance::with(['user.division', 'user.jobPosition'])
                     ->whereIn('user_id', $subordinateIds)
@@ -84,6 +94,8 @@ class DashboardController extends Controller
         return view('dashboard.employee', [
             'summary' => $this->recaps->employeeSummary($user),
             'availability' => $this->attendance->clockInAvailability($user),
+            'attendanceBreakdown' => $attendanceBreakdown,
+            'quotaSummary' => $this->leaves->quotaSummary($user),
             'recentAttendances' => $user->attendances()->latest('work_date')->limit(5)->get(),
             'activeTasks' => $user->tasks()
                 ->with('assigner')

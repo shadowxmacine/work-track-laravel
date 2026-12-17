@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\OvertimeController as AdminOvertimeController;
 use App\Http\Controllers\Admin\RecapController;
 use App\Http\Controllers\Admin\TaskController as AdminTaskController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Boss\DivisionPositionController;
 use App\Http\Controllers\Boss\LeaveApprovalController;
@@ -15,7 +16,10 @@ use App\Http\Controllers\ClientBriefController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +33,16 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // Profil Pribadi & Keamanan Akun (Semua Role)
+    Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+
+    // Pusat Notifikasi In-App (Semua Role)
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::patch('/notifikasi/{notification}/baca', [NotificationController::class, 'markAsRead'])->name('notifications.read');
 
     // Absensi Harian & Rekap Pribadi (Level 1 s.d. 6; Owner dikecualikan)
     Route::middleware('role:magang,karyawan,supervisor,manajer,general_manager,hrd,direksi')->group(function (): void {
@@ -64,6 +78,7 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('/{brief}/gm', [ClientBriefController::class, 'forwardToManager'])->name('forward-manager');
         Route::patch('/{brief}/manajer', [ClientBriefController::class, 'forwardToSupervisor'])->name('forward-supervisor');
         Route::patch('/{brief}/supervisor', [ClientBriefController::class, 'assignToStaff'])->name('assign-staff');
+        Route::post('/{brief}/komentar', [ClientBriefController::class, 'addComment'])->name('comment');
     });
 
     // Level 1-4 (Magang/PKL s.d. Manajer): Eksekutor tugas masuk & progres harian
@@ -109,11 +124,17 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/admin/lembur/{overtime}', [AdminOvertimeController::class, 'destroy'])->name('admin.overtimes.destroy');
     });
 
-    // HRD, Direksi & Owner: Rekrutmen, Profil, Ubah, & Pemberhentian Staf sesuai wewenang level role
+    // HRD, Direksi & Owner: Rekrutmen, Profil, Ubah, Pemberhentian Staf, Libur Nasional & Audit Log
     Route::middleware('role:hrd,direksi,owner')->group(function (): void {
         Route::post('/karyawan', [EmployeeController::class, 'store'])->name('admin.employees.store');
         Route::put('/karyawan/{employee}', [EmployeeController::class, 'update'])->name('admin.employees.update');
         Route::delete('/karyawan/{employee}', [EmployeeController::class, 'destroy'])->name('admin.employees.destroy');
+
+        Route::get('/hr/libur', [HolidayController::class, 'index'])->name('holidays.index');
+        Route::post('/hr/libur', [HolidayController::class, 'store'])->name('holidays.store');
+        Route::delete('/hr/libur/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
+
+        Route::get('/log-aktivitas', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });
 
     // Level 6-7 (Direksi & Owner): Struktur Divisi/Jabatan, Keputusan Cuti Akhir, Monitoring Tugas

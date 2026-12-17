@@ -23,16 +23,18 @@ class ActivityController extends Controller
         $user = $request->user();
         $month = $request->string('month')->toString() ?: null;
 
-        $records = $user->activities()
+        $paginator = $user->activities()
             ->with('task')
             ->forMonth($month, 'logged_date')
             ->latest('logged_date')
             ->latest('id')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         return view('activity.index', [
             'employee' => $user,
-            'groupedActivities' => $this->recaps->groupByMonth($records, 'logged_date'),
+            'groupedActivities' => $this->recaps->groupByMonth($paginator->getCollection(), 'logged_date'),
+            'activitiesPaginator' => $paginator,
             'selectedMonth' => $month,
             'isAdminView' => false,
         ]);

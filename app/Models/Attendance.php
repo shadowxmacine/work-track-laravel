@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\PunctualityStatus;
+use App\Enums\WorkMode;
 use App\Traits\BelongsToEmployee;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,11 @@ use Illuminate\Database\Eloquent\Model;
     'work_date',
     'clock_in',
     'punctuality_status',
+    'work_mode',
+    'clock_in_ip',
+    'latitude',
+    'longitude',
+    'location_label',
     'clock_in_status',
     'clock_out',
     'clock_out_status',
@@ -29,6 +35,9 @@ class Attendance extends Model
         return [
             'work_date' => 'date',
             'punctuality_status' => PunctualityStatus::class,
+            'work_mode' => WorkMode::class,
+            'latitude' => 'float',
+            'longitude' => 'float',
             'clock_in_status' => AttendanceStatus::class,
             'clock_out_status' => AttendanceStatus::class,
         ];

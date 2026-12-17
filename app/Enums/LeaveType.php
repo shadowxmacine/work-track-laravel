@@ -67,6 +67,11 @@ enum LeaveType: string
         };
     }
 
+    public function usesAnnualQuota(): bool
+    {
+        return $this === self::Annual;
+    }
+
     public static function options(): array
     {
         return collect(self::cases())

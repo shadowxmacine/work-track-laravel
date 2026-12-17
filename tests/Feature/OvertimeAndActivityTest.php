@@ -131,20 +131,28 @@ class OvertimeAndActivityTest extends TestCase
         $this->assertSame(ActivityStatus::Completed, $task->fresh()->status);
         $this->assertSame(ActivityStatus::Completed, $activity->fresh()->status);
 
-        // Manager /admin/tugas without employee selected hides completed task
+        // Manager /admin/tugas without employee selected hides completed task from #tasks-table
         $this->actingAs($pm)
             ->get(route('admin.tasks.index'))
             ->assertOk()
-            ->assertDontSee('Integrasi Tailwind');
+            ->assertSee('Tidak ada tugas')
+            ->assertDontSee('id="tasks-table"', false);
 
-        // Manager /admin/tugas WITH employee selected shows completed task too
-        $this->actingAs($pm)
+        // Manager /admin/tugas WITH employee selected shows completed task in table
+        $withEmp = $this->actingAs($pm)
             ->get(route('admin.tasks.index', ['employee_id' => $dev->id]))
             ->assertOk()
+            ->assertSee('id="tasks-table"', false)
             ->assertSee('Integrasi Tailwind');
 
-        // Completed task disappears from /tugas and shows locked in /aktivitas/rekap
-        $this->actingAs($dev)->get(route('tasks.index'))->assertOk()->assertDontSee('Integrasi Tailwind');
+        $this->assertStringContainsString('Integrasi Tailwind', $withEmp->getContent());
+
+        // Completed task disappears from /tugas active list and shows locked in /aktivitas/rekap
+        $this->actingAs($dev)
+            ->get(route('tasks.index'))
+            ->assertOk()
+            ->assertSee('Tidak ada tugas aktif')
+            ->assertDontSee('my-task-drawer-'.$task->id, false);
         $this->actingAs($dev)->get(route('activity.index'))->assertOk()->assertSee('Integrasi Tailwind');
 
         $this->actingAs($dev)

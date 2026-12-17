@@ -1,112 +1,155 @@
-# Dokumentasi Lengkap Sistem Absensi Kerja (7 Role Hierarki PT & Divisi IT)
+# Dokumentasi Teknis & Panduan Upgrade Sistem Absensi Kerja (HRIS 7 Level Perusahaan)
 
-Dokumen ini merangkum arsitektur terbaru aplikasi **Absensi Kerja** menggunakan **Laravel 13**, **Blade Components**, **Tailwind CSS v4**, dan **Modular ES6 JavaScript**, mengimplementasikan seluruh **7 role jenjang organisasi (Level 1 s.d. Level 7)** dan pembagian **Divisi IT & Korporat** dari dokumen referensi PT.
+Dokumen ini merupakan referensi teknis lengkap aplikasi **Absensi Kerja** pasca perombakan arsitektur **HRIS Clean Neutral SaaS** menggunakan **Laravel 13**, **Blade Components**, **Tailwind CSS v4** (Dark & Light Mode + bundled `@fontsource/plus-jakarta-sans` & `@fontsource/inter`), **Modular ES6 JavaScript**, **PhpSpreadsheet**, dan **MySQL / SQLite**.
 
 ---
 
 ## Daftar Isi
 
-1. [Pemetaan 7 Role & Divisi dari Dokumen PDF](#1-pemetaan-7-role--divisi-dari-dokumen-pdf)
-2. [Pemisahan File & Arsitektur Teknis](#2-pemisahan-file--arsitektur-teknis)
-3. [Fitur & Aturan Bisnis per Role](#3-fitur--aturan-bisnis-per-role)
-4. [Panduan Penggunaan & Akun Login](#4-panduan-penggunaan--akun-login)
-5. [Penjelasan Logic & Validasi Sistem](#5-penjelasan-logic--validasi-sistem)
-6. [Verifikasi & Pengujian](#6-verifikasi--pengujian)
+1. [Pemetaan 7 Level, 8 Role & 10 Scope Divisi](#1-pemetaan-7-level-8-role--10-scope-divisi)
+2. [Pemisahan File, UI Clean Neutral SaaS & Arsitektur Teknis](#2-pemisahan-file-ui-clean-neutral-saas--arsitektur-teknis)
+3. [Fitur, Alur & Aturan Bisnis per Modul](#3-fitur-alur--aturan-bisnis-per-modul)
+4. [Skema Database & Migrasi Terbaru](#4-skema-database--migrasi-terbaru)
+5. [Panduan Penggunaan & 14 Akun Demo](#5-panduan-penggunaan--14-akun-demo)
+6. [Penjelasan Logic & Validasi Kritis](#6-penjelasan-logic--validasi-kritis)
+7. [Verifikasi & Pengujian](#7-verifikasi--pengujian)
 
 ---
 
-## 1. Pemetaan 7 Role & Divisi dari Dokumen PDF
+## 1. Pemetaan 7 Level, 8 Role & 10 Scope Divisi
 
-### 7 Role Sistem (`App\Enums\UserRole` & `App\Enums\CareerLevel`)
-1. **Level 1 — `magang` (*Entry-Level / Magang*):** `Intern / Trainee / Operator`.
-2. **Level 2 — `karyawan` (*Pelaksana*):** `Staff / Officer / Junior–Senior Specialist`.
-3. **Level 3 — `supervisor` (*Pemimpin Tim Kecil*):** `Team Leader / Tech Lead / Koordinator / Supervisor (SPV)`.
-4. **Level 4 — `manajer` (*Kepala Divisi*):** `Engineering Manager`, `PM`, `IT Manager`, `Manajer Accounting`, `HR Manager`.
-5. **Level 5 — `general_manager` (*Kepala Banyak Divisi*):** `General Manager (GM) / VP / Head of Department`.
-6. **Level 6 — `direksi` (*Pimpinan Tertinggi C-Level*):** `Direktur Utama (CEO)`, `CTO`, `CFO`, `COO`.
-7. **Level 7 — `owner` (*Pengawas & Pemilik*):** `Dewan Komisaris / Owner / Pemegang Saham`.
+### 7 Jenjang Karir (`App\Enums\CareerLevel`) & 8 Role (`App\Enums\UserRole`)
 
-### Divisi & Jabatan Ter-Seed (`DivisionPositionSeeder`)
-- **Engineering & Software Development:** `Engineering Manager`, `Tech Lead`, `Full-Stack Developer`, `Frontend Developer`, `Backend Developer`, `Mobile Developer`, `Intern / Trainee Developer`.
-- **Data & Intelligence:** `Head of Data`, `Data Team Lead`, `Data Analyst`, `Data Engineer`, `Machine Learning / AI Engineer`, `Data Intern / Trainee`.
-- **Cybersecurity & Infrastructure:** `Infrastructure & Security Manager`, `DevOps Lead`, `Cybersecurity Analyst / SOC`, `Penetration Tester (Pentester)`, `DevOps / Cloud Engineer`.
-- **Product, Design & Quality:** `Product Manager (PM) / Project Manager`, `QA Supervisor (SPV)`, `UI/UX Designer`, `Quality Assurance (QA) Engineer`.
-- **IT Support & Sistem Internal:** `IT Manager`, `IT Support Coordinator`, `IT Support / SysAdmin`, `Application Developer`, `IT Operator / Magang`.
-- **Accounting & Keuangan:** `Manajer Accounting`, `Supervisor Keuangan`, `Staff Accounting`, `Staff Pajak`, `Admin Finance`, `Intern Keuangan`.
-- **HR & Operasional:** `General Manager (GM) / VP Operations`, `HR Manager`, `HR Supervisor (SPV)`, `Staff HR`, `Staff Operasional`.
-- **Direksi & Kepemimpinan (C-Level):** `Direktur Utama (CEO)`, `Direktur Teknologi (CTO)`, `Direktur Keuangan (CFO)`, `Direktur Operasional (COO)`.
-- **Dewan Komisaris & Pemilik:** `Owner / Pemegang Saham`, `Dewan Komisaris`.
+| Level | Enum Role | Label Sistem | Cakupan Wewenang |
+| :---: | :--- | :--- | :--- |
+| **1** | `magang` | **Magang / PKL** | Absen (`07:00–10:00` WIB), tugas aktif, progres harian, bukti penyelesaian, cuti berjenjang, profil mandiri. |
+| **2** | `karyawan` | **Karyawan / Pelaksana** | Sama dengan Level 1; anggota divisi **Pemasaran & Klien** berwenang menginput kesepakatan **Brief Klien** awal. |
+| **3** | `supervisor` | **Supervisor / Team Lead** | Mengelola & membagi tugas Level 1–2 di divisinya, memecah sub-tugas Brief Klien ke staf pelaksana, verifikasi absen, pantau notif `Alpha`. |
+| **4** | `manajer` | **Manajer Divisi** | Mengelola penuh **1 divisinya**: beri tugas (L1–3), beri lembur, delegasi Brief Klien ke Supervisor, verifikasi absen & awal cuti, **Buka Akses Absen**. |
+| **5** | `general_manager` | **General Manager / VP** | Pemimpin **lintas divisi** (L1–4), berdiskusi & mengarahkan Brief Klien dari Pemasaran ke Manajer Divisi, verifikasi cuti, buka kunci absen. |
+| **5** | `hrd` | **HRD (Human Resources)** | Sejajar GM: **rekrut staf, isi profil kepegawaian (NIP, kontrak, kuota cuti, gender), mutasi, pecat staf Level 1–4**, kelola hari libur, audit log, verifikasi cuti, & buka kunci absen. |
+| **6** | `direksi` | **Direksi (C-Level)** | Pengawasan perusahaan, kelola bidang & jabatan, kelola akun L1–5, keputusan akhir cuti staf, hari libur & audit log. Absensi tidak terkunci aturan staf; cutinya berupa **Izin / Pemberitahuan ke Owner**. |
+| **7** | `owner` | **Owner / Komisaris** | Pengawasan tertinggi lintas perusahaan, persetujuan akhir cuti & pemberitahuan cuti Direksi, hak penuh akun L1–7 & Card Bidang Jabatan. **Tidak ada menu absen & cuti**. |
 
----
+### 10 Divisi & Scope Role (`Division::SCOPES` di `DivisionPositionSeeder`)
 
-## 2. Pemisahan File & Arsitektur Teknis
+- **`operational` (Hanya Role Level 1–4):**
+  1. `Engineering & Software Development`
+  2. `Data & Intelligence`
+  3. `Cybersecurity & Infrastructure`
+  4. `Product, Design & Quality`
+  5. `IT Support & Sistem Internal`
+  6. `Pemasaran & Klien`
+  7. `Accounting & Keuangan`
+- **`management_hr` (Role Level 1–5):**
+  8. `HR & Operasional` (menampung `General Manager`, `HRD`, dan staf HR/Operasional)
+- **`direksi` (Khusus Level 6):**
+  9. `Direksi & Kepemimpinan (C-Level)`
+- **`owner` (Khusus Level 7):**
+  10. `Dewan Komisaris & Pemilik`
 
-- **CSS Murni (`resources/css/`):** `app.css`, `base/theme.css`, `components/ui.css`, `layout/shell.css` (Tailwind CSS v4).
-- **JavaScript Murni (`resources/js/`):**
-  - `modules/filter.js`: pencarian tabel instan (`data-table-search`) & **auto-submit dropdown** (`data-auto-submit`) tanpa tombol Filter.
-  - `modules/position-filter.js`: **guard disable** pada modal tambah akun (`data-position-cascade` — jabatan dinonaktifkan sebelum memilih divisi) dan modal tambah jabatan (`data-division-role-guard` — tingkat role & level dinonaktifkan sebelum memilih divisi serta level otomatis tersinkron dengan role Level 1–7).
-  - `modules/modal.js`, `modules/clock.js`, `modules/sidebar.js`, `modules/confirm.js`, `modules/toast.js`.
-- **Blade HTML Murni (`resources/views/`):** Tidak ada `<style>`, `<script>`, `style=`, maupun `onclick=`.
-
----
-
-## 3. Fitur & Aturan Bisnis per Role
-
-### Seluruh 7 Role (`magang` s.d. `owner`)
-- **Absen Harian (`/absen`) & Rekap Absen Saya (`/presensi`):** Seluruh role dapat melakukan *Absen Masuk*, *Absen Keluar* dengan catatan progres, mengedit keterangan pribadi, dan ekspor Excel pribadi.
-
-### Level 1–2 (`magang` & `karyawan`)
-1. **Tugas Atasan (`/tugas`):** Tabel rapi khusus tugas aktif (`Dalam Proses`) termasuk foto referensi tugas bila ada, pop-up **Catat Progres** per hari (tanpa tanggal mulai & target selesai), serta pop-up **Selesai** dengan wajib bukti penyelesaian.
-2. **Rekap Aktivitas (`/aktivitas/rekap`):** Progres yang masih `Dalam Proses` dapat di-Edit dengan alasan jelas; tugas/aktivitas yang sudah `Selesai` terkunci (`Tuntas`) tanpa tombol edit maupun hapus.
-3. **Ajukan Cuti (`/cuti`):** Mengirim pengajuan cuti beserta lampiran opsional.
-
-### Level 3 (`supervisor` — Pemimpin Tim Kecil)
-- Dalam **divisinya sendiri**: dapat **Beri & Pantau Tugas** (`/admin/tugas`) untuk Level 1–2, **Verifikasi Absen Harian** di Dashboard & Rekap, melihat **Rekap Tim** & **Data Tim**, serta mengajukan cuti pribadi.
-
-### Level 4 (`manajer` — Kepala Divisi) & Level 5 (`general_manager` — Kepala Banyak Divisi)
-- **Manajer (Level 4):** Mengelola penuh **1 divisinya** (Beri Tugas untuk Level 1–3, Beri Jam Lembur, Verifikasi Absen Harian, Verifikasi Awal Cuti, Rekap Tim).
-- **General Manager (Level 5):** Mengelola dan memantau **lintas divisi** untuk Level 1–4 (dilengkapi filter divisi di Beri Tugas & Rekap Tim). Pengajuan cuti GM langsung diteruskan ke Direksi / Owner.
-
-### Level 6 (`direksi` — C-Level) & Level 7 (`owner` — Dewan Komisaris / Pemilik)
-- **Pengawasan Lintas Perusahaan:** Dashboard Executive (`/dashboard`), Pantau Tugas (`/boss/tugas`) dengan filter otomatis Divisi/Karyawan/Status/Prioritas, Rekap Tim (`/rekap`) + Export Excel.
-- **Persetujuan Cuti Final (`/boss/cuti`):** Memutuskan izin cuti yang telah divalidasi.
-- **Bidang & Jabatan (`/boss/jabatan`) & Data Akun (`/karyawan`):**
-  - **Direksi (Level 6):** Dapat mengelola Bidang/Jabatan serta akun **Level 1–5** (`magang` s.d. `general_manager`).
-  - **Owner (Level 7):** Berwenang penuh mengangkat & memberhentikan **Direksi (Level 6)** hingga seluruh jajaran (**Level 1–7**) sesuai struktur PT.
+> Validasi `StoreJobPositionRequest` dan JS `initDivisionRoleGuard` mencegah jabatan Level 6/7 atau Level 5 dimasukkan ke divisi operasional agar struktur organisasi tetap rapi sesuai bidangnya.
 
 ---
 
-## 4. Panduan Penggunaan & Akun Login
+## 2. Pemisahan File, UI Clean Neutral SaaS & Arsitektur Teknis
 
-Semua akun demo memakai password **`password`**:
+Seluruh frontend menerapkan standar **1 file = 1 tanggung jawab/bahasa** (Blade bersih tanpa `<script>`, `<style>`, `onclick=`, atau `style=` inline).
+
+- **CSS Modular (`resources/css/`):**
+  - `app.css`: Entry point Tailwind CSS v4 (`@custom-variant dark`) serta font lokal **Plus Jakarta Sans** (display/heading) dan **Inter** (body/UI tabular).
+  - `base/theme.css`: Token warna netral (`#f8fafc` mode terang & `#0b0f19` mode gelap), animasi ringan `.page-enter`.
+  - `layout/shell.css`: `.app-sidebar` (`lg:sticky lg:top-0 lg:h-screen shrink-0` + `.is-collapsed`), `.app-topbar` sticky, `.mobile-bottom-nav`.
+  - `components/ui.css`: `.card`, `.stat-card-tile`, `.btn-soft-*`, `.drawer-overlay`/`.drawer-panel`, `.kanban-board`/`.kanban-col`/`.kanban-card`, `.cal-grid`/`.cal-day`, `.cmd-overlay`, `.division-card`/`.role-subcard`, `.dropdown-menu`.
+- **JavaScript ES6 Modular (`resources/js/modules/`):**
+  - `theme.js`: Toggle **Dark / Light Mode** persisten (`localStorage`).
+  - `sidebar.js`: Drawer mobile & **collapse sidebar** persisten di desktop.
+  - `command-palette.js`: Pencarian menu cepat melalui tombol topbar atau **`Ctrl+K` / `Cmd+K`**.
+  - `drawer.js`: Slide-over panel detail untuk **Brief Klien**, **Tugas Atasan**, **Monitoring Tugas**, dan **Detail Cuti**.
+  - `dropdown.js`: Dropdown lonceng notifikasi pada topbar.
+  - `geolocation.js`: Pengambilan koordinat GPS opsional (`latitude`, `longitude`, `location_label`) saat Absen Masuk.
+  - `leave-form.js`: Kotak dropdown dinamis `Cuti Tahunan` & `Cuti Khusus` beserta peringatan otomatis bila durasi melewati batas 7 hari.
+  - `position-filter.js`: Cascade filter `Role -> Divisi -> Jabatan` & guard role sesuai `scope` divisi.
+  - `file-preview.js`, `modal.js`, `empty-guide.js`, `filter.js`, `clock.js`, `confirm.js`, `toast.js`, `tooltip.js`.
+- **Komponen UI Reusable (`resources/views/components/ui/`):**
+  - `attendance-chart.blade.php` (SVG Donut ketepatan + grafik batang tren 7 hari), `whos-out.blade.php` (anggota yang sedang cuti hari ini), `team-calendar.blade.php` (grid kalender cuti & hari libur bulanan), `drawer.blade.php`, `pagination.blade.php`, `file-button.blade.php`, `leave-stepper.blade.php`, `empty-state.blade.php`.
+
+---
+
+## 3. Fitur, Alur & Aturan Bisnis per Modul
+
+### A. Absensi Berbasis Jendela Waktu (`AttendanceService`)
+- **Jendela Aktif Staf (Level 1–5):**
+  - `< 07:00 WIB` : Terkunci (belum dibuka).
+  - `07:00:00 – 08:30:00 WIB` : Status **`Tepat Waktu`**.
+  - `08:30:01 – 09:00:00 WIB` : Status **`Hadir`**.
+  - `09:00:01 – 10:00:00 WIB` : Status **`Terlambat`**.
+  - `> 10:00:00 WIB` : Tombol absen masuk ditutup & otomatis tercatat **`Alpha`** (`Attendance::clock_in = null`, `punctuality_status = Alpha`).
+- **Mode Kerja & Lokasi:** Memilih **`WFO`**, **`WFH`**, atau **`Dinas Luar`** (`App\Enums\WorkMode`), IP otomatis, label lokasi, & GPS opsional.
+- **Notifikasi Alpha & Buka Kunci:** Lewat 10:00 WIB, atasan (Supervisor/Manajer/GM/HRD) melihat peringatan Alpha di Topbar, Dashboard `#alpha-alerts`, dan Rekap Tim. Manajer/GM/HRD dapat membuka kunci absen via **Buka Akses Absen** (`POST /karyawan/{employee}/buka-absen`), yang langsung mengirim notifikasi in-app dan menulis Audit Log.
+- **Pengecualian Pimpinan Tinggi:** `Owner` tidak memiliki absen (`403`); `Direksi` bebas absen tanpa batasan jam/penguncian staf.
+
+### B. Cuti Dinamis, Kuota Tahunan & Libur Nasional (`LeaveService` & `HolidayService`)
+- **3 Jenis Utama (`LeaveType`):**
+  1. **`Cuti Tahunan`**: Sub-dropdown berisi *Lebaran*, *Imlek*, *Natal*, *Waisak*, *Nyepi* (masing-masing maks 7 hari) dan *Cuti Tahunan Reguler*. Mengurangi saldo **`annual_leave_quota`** berdasarkan **`working_days_count`** (akhir pekan & tabel `holidays` tidak dihitung).
+  2. **`Izin Sakit`**: Maksimal rekomendasi 7 hari; melebihi 7 hari mengunci absensi Level 1–5.
+  3. **`Cuti Khusus`**: Sub-dropdown *Melahirkan* (khusus akun perempuan `gender = 'P'`, ±90 hari), *Kerabat Meninggal*, *Sakit Berkepanjangan* (pasca operasi ±60 hari), *Cuti Hari Raya* (maks 7 hari), dan *Other* (wajib mengisi `special_note`).
+- **Kalender Tim & Bentrok Divisi:** Halaman `/cuti`, `/admin/cuti`, dan `/boss/cuti` menyediakan tab **Kalender Tim** serta penanda bila ada rekan se-divisi yang cuti pada tanggal yang sama.
+- **Direksi & Owner:** `Owner` dikecualikan (`403`); pengajuan cuti `Direksi` tercatat sebagai **Izin / Pemberitahuan Direksi** tanpa mengunci absen dan diputuskan oleh `Owner`.
+
+### C. Penugasan Klien Berantai & Tugas (`ClientBriefController` & `TaskService`)
+- **Alur 6 Tahap (`/brief-klien`):** `Klien -> Pemasaran -> General Manager -> Manajer Divisi -> Supervisor -> Karyawan / Magang / PKL`.
+- **Multi-Subtask & Diskusi:** Supervisor dapat memecah 1 brief menjadi beberapa sub-tugas ke anggota berbeda dalam divisinya (`tasks()` relasi `hasMany`), serta seluruh pihak berwenang dapat berdiskusi lewat **Slide-Over Drawer** (`BriefComment`). Brief baru berstatus `Completed` apabila semua sub-tugasnya selesai.
+- **Lampiran Aman (`FileController`):** Seluruh lampiran tugas, bukti penyelesaian, cuti, brief, dan avatar diakses lewat route terotorisasi (`/berkas/...`) di dalam pop-up modal pratinjau (`file-preview-modal`).
+
+### D. Profil Mandiri, Pusat Notifikasi, HRD & Audit Log
+- **Profil Mandiri (`/profil`):** Semua user dapat mengedit nama, no. HP, avatar, memantau sisa kuota cuti, serta mengganti password (`ProfileController`).
+- **Notifikasi In-App (`/notifikasi`):** Mencatat pemberitahuan otomatis dari pengajuan/keputusan cuti, penugasan tugas/lembur, perpindahan tahap brief, komentar diskusi, rekrutmen, hingga buka kunci absensi (`UserNotification` & `NotificationService`).
+- **HRD & Pengingat Kontrak (`/karyawan`, `/hr/libur`, `/log-aktivitas`):** HRD (bersama Direksi/Owner) mengelola NIP (`employee_code`), tipe kerja (`Tetap`/`Kontrak`/`Magang`/`PKL`), tanggal bergabung, tanggal berakhir kontrak (`contract_ends_at`), kuota cuti, hari libur nasional (`Holiday`), dan memantau rekam jejak **`AuditLog`**.
+
+---
+
+## 4. Skema Database & Migrasi Terbaru
+
+1. `2026_12_01_000001` – `000005`: Tabel dasar `users` (`divisions`, `job_positions`), `attendances`, `overtimes`, `tasks`, `activities`, `leaves`.
+2. `2026_12_02_000001_add_hrd_attendance_leave_and_client_brief_columns.php`: Menambahkan `divisions.scope`, `users.gender`, `attendance_unlocked_date`, `attendance_locked_reason`, `attendances.punctuality_status`, `leaves.leave_detail`, `special_note`, `exceeds_limit`, `is_director_notice`, tabel `client_briefs`, dan `tasks.client_brief_id`.
+3. `2026_12_16_000001_upgrade_hris_features_and_workforce_tables.php`: Menambahkan kolom profil SDM (`employee_code`, `phone`, `employment_type`, `joined_at`, `contract_ends_at`, `annual_leave_quota`), kolom presensi (`work_mode`, `clock_in_ip`, `latitude`, `longitude`, `location_label`), `leaves.working_days_count`, serta tabel baru `holidays`, `user_notifications`, `audit_logs`, dan `brief_comments`.
+
+---
+
+## 5. Panduan Penggunaan & 14 Akun Demo
+
+Seluruh akun hasil seeder menggunakan password **`password`**:
 
 - `owner` (Level 7 — *Owner / Pemegang Saham*)
 - `direksi` (Level 6 — *Direktur Utama (CEO)*)
 - `gm` (Level 5 — *General Manager (GM) / VP Operations*)
-- `manajer` (Level 4 — *Engineering Manager* — *Engineering & Software Development*)
-- `manajer_accounting` (Level 4 — *Manajer Accounting* — *Accounting & Keuangan*)
-- `supervisor` (Level 3 — *Tech Lead* — *Engineering & Software Development*)
-- `karyawan` (Level 2 — *Full-Stack Developer* — *Engineering & Software Development*)
-- `karyawan_accounting` (Level 2 — *Staff Accounting* — *Accounting & Keuangan*)
-- `magang` (Level 1 — *Intern / Trainee Developer* — *Engineering & Software Development*)
+- `hrd` (Level 5 — *HRD (Human Resources Department)* — Perempuan)
+- `manajer` (Level 4 — *Engineering Manager*)
+- `manajer_accounting` (Level 4 — *Manajer Accounting* — Perempuan)
+- `manajer_pemasaran` (Level 4 — *Manajer Pemasaran* — Perempuan)
+- `supervisor` (Level 3 — *Tech Lead*)
+- `supervisor_pemasaran` (Level 3 — *Supervisor Pemasaran*)
+- `karyawan` (Level 2 — *Full-Stack Developer*)
+- `karyawan_accounting` (Level 2 — *Staff Accounting* — Kontrak, Perempuan)
+- `pemasaran` (Level 2 — *Staff Pemasaran / Account Executive* — Perempuan)
+- `magang` (Level 1 — *Intern / Trainee Developer*)
+- `pkl` (Level 1 — *Siswa PKL Rekayasa Perangkat Lunak*)
 
 ---
 
-## 5. Penjelasan Logic & Validasi Sistem
+## 6. Penjelasan Logic & Validasi Kritis
 
-1. **Hierarki Level Numerik (`UserRole::level()` & `User::canViewEmployee()`):**
-   - Level 6–7 (`direksi`, `owner`) melihat seluruh akun; namun hanya `owner` (Level 7) yang dapat mengubah/mengangkat role `direksi`/`owner` via `UserRole::canManageRole()`.
-   - Level 5 (`general_manager`) melihat & mengelola Level 1–4 lintas divisi.
-   - Level 3–4 (`supervisor`, `manajer`) hanya melihat & mengelola level di bawahnya dalam `division_id` yang sama.
-2. **Guard Dropdown Terkunci (`position-filter.js` + `ValidatesDivisionPosition`):**
-   - Pada form Tambah Akun, dropdown jabatan tetap `disabled` sebelum memilih Bidang/Divisi.
-   - Pada form Tambah Jabatan, dropdown Role & Level tetap `disabled` sebelum memilih Bidang/Divisi, dan backend memastikan pasangan `(division_id, role, career_level, job_position_id)` selalu valid.
+1. **Sinkronisasi Unlock DB (`AttendanceService::clockInAvailability`):** Mengecek `attendance_unlocked_date` dan `attendance_locked_reason` langsung dari baris DB terbaru sehingga pembukaan akses absen oleh Manajer/HRD berlaku seketika meski model `User` sebelumnya masih berada di memori sesi/request.
+2. **Isolasi Divisi & Level (`UserRole::canManageRole`, `User::subordinatesOf`, `ValidatesDivisionPosition`):** HRD mengelola Level 1–4, Direksi Level 1–5, Owner Level 1–7. Supervisor dan Manajer hanya mengakses anggota dengan `division_id` yang sama dan level lebih rendah.
+3. **Pagination Seragam:** Daftar `absensi`, `aktivitas`, `lembur`, `cuti`, `karyawan`, `rekap`, `tugas`, `hari libur`, `notifikasi`, dan `audit log` memakai `paginate()` dengan `withQueryString()` agar filter dan tab tampilan tetap terjaga saat berpindah halaman.
 
 ---
 
-## 6. Verifikasi & Pengujian
+## 7. Verifikasi & Pengujian
 
-- `php artisan migrate:fresh --seed` — membangun skema database & mengisi 9 divisi, 45 jabatan PT/IT, dan 9 akun demo mencakup seluruh 7 role PDF.
-- `npm run build` — membangun aset CSS Tailwind v4 & Vite JS produksi.
-- `php artisan test` — memverifikasi absensi semua 7 role, hierarki wewenang Level 1–7 (termasuk wewenang Owner atas Direksi), isolasi divisi, alur tugas/aktivitas, cuti berjenjang, dan ekspor Excel.
-- `./vendor/bin/pint --test` — memastikan format kode PHP sesuai standar Laravel Pint.
+Perintah verifikasi yang dijalankan & lolos di workspace:
+- `php artisan migrate:fresh --seed` — memuat **10 Divisi**, **61 Jabatan**, **11 Hari Libur Nasional**, **14 Akun Demo**, **2 Brief Klien**, **2 Komentar Brief**, **3 Notifikasi Awal**, dan **1 Audit Log awal**.
+- `npm run build` — kompilasi aset CSS Tailwind v4 (termasuk dark mode & woff2 fonts) dan ES6 JS bundle Vite 7.
+- `./vendor/bin/pint --test` — verifikasi gaya kode PHP (`passed`).
+- `php artisan test` — **`25 passed (509 assertions)`** mencakup `DurationCalculationTest`, `ExampleTest`, `AttendanceFlowTest`, `AuthTest`, `ClientBriefWorkflowTest`, `EmployeeAndExportTest`, `HrisEnhancementsTest`, `LeaveWorkflowTest`, `OvertimeAndActivityTest`, dan `ViewsRenderTest`.

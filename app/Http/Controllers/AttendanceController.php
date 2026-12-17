@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WorkMode;
 use App\Http\Requests\Attendance\ClockOutRequest;
 use App\Http\Requests\Attendance\UpdateAttendanceNoteRequest;
 use App\Models\Attendance;
@@ -9,6 +10,7 @@ use App\Services\AttendanceService;
 use App\Services\RecapService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
@@ -26,15 +28,31 @@ class AttendanceController extends Controller
             'todayRecord' => $this->attendance->todayFor($user),
             'availability' => $this->attendance->clockInAvailability($user),
             'summary' => $this->recaps->employeeSummary($user),
+            'breakdown' => $this->recaps->employeeBreakdown($user),
         ]);
     }
 
     public function clockIn(Request $request): RedirectResponse
     {
-        $record = $this->attendance->clockIn($request->user());
-        $label = $record->punctuality_status?->value ?? 'Hadir';
+        $validated = $request->validate([
+            'work_mode' => ['sometimes', 'nullable', Rule::enum(WorkMode::class)],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
+            'location_label' => ['sometimes', 'nullable', 'string', 'max:150'],
+        ]);
 
-        return to_route('attendance.index')->with('success', "Absen masuk berhasil dicatat ({$label}).");
+        $record = $this->attendance->clockIn($request->user(), null, [
+            'work_mode' => $validated['work_mode'] ?? WorkMode::Wfo->value,
+            'clock_in_ip' => $request->ip(),
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'location_label' => $validated['location_label'] ?? null,
+        ]);
+
+        $label = $record->punctuality_status?->value ?? 'Hadir';
+        $mode = $record->work_mode?->value ?? WorkMode::Wfo->value;
+
+        return to_route('attendance.index')->with('success', "Absen masuk berhasil dicatat ({$label} • {$mode}).");
     }
 
     public function clockOut(ClockOutRequest $request): RedirectResponse
@@ -49,14 +67,16 @@ class AttendanceController extends Controller
         $user = $request->user();
         $month = $request->string('month')->toString() ?: null;
 
-        $records = $user->attendances()
+        $paginator = $user->attendances()
             ->forMonth($month, 'work_date')
             ->latest('work_date')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         return view('attendance.history', [
             'employee' => $user,
-            'groupedAttendances' => $this->recaps->groupByMonth($records, 'work_date'),
+            'groupedAttendances' => $this->recaps->groupByMonth($paginator->getCollection(), 'work_date'),
+            'attendancesPaginator' => $paginator,
             'selectedMonth' => $month,
             'isAdminView' => false,
         ]);

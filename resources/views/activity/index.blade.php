@@ -1,7 +1,7 @@
 <x-layouts.app title="Rekap Aktivitas">
     <x-ui.page-header
-        :title="$isAdminView ? 'Rekap Aktivitas - ' . $employee->name : 'Rekap Aktivitas & Tugas Tuntas'"
-        subtitle="Daftar progres harian dan tugas yang sudah selesai. Aktivitas atau tugas yang tuntas tidak dapat diedit kembali."
+        :title="$isAdminView ? 'Rekap Aktivitas - ' . $employee->name : 'Rekap Aktivitas &amp; Tugas Tuntas'"
+        subtitle="Daftar progres harian dan tugas yang sudah selesai. Aktivitas tuntas tidak dapat diedit kembali."
     >
         <x-slot:actions>
             <x-ui.month-filter
@@ -18,12 +18,11 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>No</th>
-                            <th>Tanggal Progres</th>
+                            <th>Tanggal</th>
                             <th>Tugas Terkait</th>
                             <th>Progres &amp; Detail</th>
                             <th>Status</th>
-                            <th>Bukti Selesai / Riwayat Edit</th>
+                            <th>Bukti / Riwayat</th>
                             @unless ($isAdminView)
                                 <th class="text-right">Aksi</th>
                             @endunless
@@ -35,27 +34,24 @@
                                 $locked = $item->isCompleted() || ($item->task?->isCompleted() ?? false);
                             @endphp
                             <tr>
-                                <td>{{ $loop->iteration }}</td>
                                 <td class="whitespace-nowrap">{{ $item->formatted_logged_date }}</td>
-                                <td class="font-medium text-slate-900">{{ $item->task?->title ?? '-' }}</td>
+                                <td class="font-medium text-slate-900 dark:text-white">{{ $item->task?->title ?? '-' }}</td>
                                 <td class="max-w-sm space-y-1">
-                                    <p class="font-semibold text-slate-900">{{ $item->title }}</p>
-                                    <p class="text-xs text-slate-600">{{ $item->detail }}</p>
+                                    <p class="font-semibold text-slate-900 dark:text-white">{{ $item->title }}</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ $item->detail }}</p>
                                 </td>
                                 <td>
-                                    <x-ui.badge :tone="$item->status->badgeTone()">
-                                        {{ $item->status->label() }}
-                                    </x-ui.badge>
+                                    <x-ui.badge :tone="$item->status->badgeTone()">{{ $item->status->label() }}</x-ui.badge>
                                 </td>
                                 <td class="max-w-xs space-y-1 text-xs">
                                     @if ($item->completion_proof)
-                                        <p class="text-emerald-700 font-medium">Bukti: {{ $item->completion_proof }}</p>
+                                        <p class="text-emerald-700 dark:text-emerald-300 font-medium">Bukti: {{ $item->completion_proof }}</p>
                                     @endif
                                     @if ($item->proof_file_url)
                                         <x-ui.file-button :url="$item->proof_file_url" :path="$item->proof_file" label="Lihat Lampiran Bukti" title="Bukti Penyelesaian Tugas" />
                                     @endif
                                     @if ($item->edit_reason)
-                                        <p class="text-amber-700">Alasan Edit: {{ $item->edit_reason }}</p>
+                                        <p class="text-amber-700 dark:text-amber-300">Alasan Edit: {{ $item->edit_reason }}</p>
                                     @endif
                                     @if (! $item->completion_proof && ! $item->proof_file_url && ! $item->edit_reason)
                                         <span class="text-slate-400">-</span>
@@ -74,7 +70,7 @@
                                                 data-modal-action="{{ route('activity.update', $item) }}"
                                                 data-modal-fill="{{ json_encode(['title' => $item->title, 'detail' => $item->detail, 'edit_reason' => '']) }}"
                                             >
-                                                <x-ui.icon name="pencil" class="w-4 h-4" />
+                                                <x-ui.icon name="pencil" class="w-3.5 h-3.5" />
                                                 Edit
                                             </button>
                                         @endif
@@ -99,20 +95,17 @@
         </x-ui.empty-state>
     @endforelse
 
+    @if (isset($activitiesPaginator))
+        <x-ui.pagination :paginator="$activitiesPaginator" />
+    @endif
+
     @unless ($isAdminView)
         <x-ui.modal id="edit-activity-modal" title="Edit Aktivitas & Detail">
             <form method="POST" class="space-y-4">
                 @csrf @method('PATCH')
                 <x-form.field name="title" label="Judul Progres" required />
                 <x-form.field name="detail" label="Detail Pekerjaan" type="textarea" rows="3" required />
-                <x-form.field
-                    name="edit_reason"
-                    label="Alasan Perubahan"
-                    type="textarea"
-                    rows="2"
-                    placeholder="Jelaskan alasan kenapa aktivitas/detail ini diubah..."
-                    required
-                />
+                <x-form.field name="edit_reason" label="Alasan Perubahan" type="textarea" rows="2" placeholder="Jelaskan alasan perubahan..." required />
                 <div class="flex justify-end gap-2">
                     <button type="button" data-modal-close class="btn btn-secondary">Batal</button>
                     <button type="submit" class="btn btn-primary">Simpan Perubahan</button>

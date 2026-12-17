@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AttendanceStatus;
 use App\Enums\LeaveStatus;
 use App\Enums\PunctualityStatus;
+use App\Enums\WorkMode;
 use App\Models\Attendance;
 use App\Models\Leave;
 use App\Models\User;
@@ -21,6 +22,11 @@ class AttendanceService
     public const PRESENT_END = '09:00:00';
 
     public const CLOSE_TIME = '10:00:00';
+
+    public function __construct(
+        private readonly NotificationService $notifications,
+        private readonly AuditService $audit,
+    ) {}
 
     public function todayFor(User $user): ?Attendance
     {
@@ -163,7 +169,7 @@ class AttendanceService
         ];
     }
 
-    public function clockIn(User $user, ?Carbon $now = null): Attendance
+    public function clockIn(User $user, ?Carbon $now = null, array $meta = []): Attendance
     {
         $now ??= now();
         $availability = $this->clockInAvailability($user, $now);
@@ -179,10 +185,16 @@ class AttendanceService
         }
 
         $existing = $this->todayFor($user);
+        $workMode = $meta['work_mode'] ?? WorkMode::Wfo->value;
         $payload = [
             'work_date' => $now->toDateString(),
             'clock_in' => $now->format('H:i:s'),
             'punctuality_status' => $availability['window_status'] ?? PunctualityStatus::Present,
+            'work_mode' => $workMode instanceof WorkMode ? $workMode : (WorkMode::tryFrom((string) $workMode) ?? WorkMode::Wfo),
+            'clock_in_ip' => $meta['clock_in_ip'] ?? null,
+            'latitude' => $meta['latitude'] ?? null,
+            'longitude' => $meta['longitude'] ?? null,
+            'location_label' => $meta['location_label'] ?? null,
             'clock_in_status' => AttendanceStatus::Pending,
         ];
 
@@ -225,22 +237,56 @@ class AttendanceService
         return $record;
     }
 
-    public function verify(Attendance $attendance, AttendanceStatus $status): Attendance
+    public function verify(Attendance $attendance, AttendanceStatus $status, ?User $actor = null): Attendance
     {
         $attendance->update([
             'clock_in_status' => $status,
             'clock_out_status' => $attendance->clock_out ? $status : $attendance->clock_out_status,
         ]);
 
+        if ($attendance->user) {
+            $this->notifications->notify(
+                $attendance->user,
+                'attendance',
+                "Absensi {$attendance->formatted_date} {$status->value}",
+                "Catatan kehadiran tanggal {$attendance->work_date->format('d M Y')} diverifikasi dengan status {$status->value}.",
+                route('attendance.history')
+            );
+        }
+
+        $this->audit->log(
+            $actor,
+            'attendance.verified',
+            $attendance,
+            "Verifikasi absensi {$attendance->user?->name} ({$attendance->work_date->toDateString()}) -> {$status->value}."
+        );
+
         return $attendance;
     }
 
-    public function unlockForEmployee(User $employee): void
+    public function unlockForEmployee(User $employee, ?User $actor = null): void
     {
         $employee->update([
             'attendance_unlocked_date' => today(),
             'attendance_locked_reason' => null,
         ]);
+
+        $actorName = $actor?->name ?? 'Manajer / HRD';
+
+        $this->notifications->notify(
+            $employee,
+            'attendance',
+            'Akses Absensi Hari Ini Dibuka',
+            "Akses absen masuk Anda hari ini telah dibuka oleh {$actorName}. Silakan lakukan absen masuk.",
+            route('attendance.index')
+        );
+
+        $this->audit->log(
+            $actor,
+            'attendance.unlocked',
+            $employee,
+            "Membuka akses absensi hari ini untuk {$employee->name}."
+        );
     }
 
     public function recordAlphaIfMissing(User $user, ?Carbon $now = null): ?Attendance

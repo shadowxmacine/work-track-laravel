@@ -21,11 +21,13 @@ class ExportController extends Controller
             ->map(fn ($item, $i) => [
                 $i + 1,
                 $item->formatted_date,
+                $item->work_mode?->value ?? 'WFO',
                 $item->clock_in_short,
                 $item->clock_out_short ?? 'Belum Absen',
                 $item->duration_label,
                 $item->punctuality_status?->value ?? '-',
                 $item->clock_in_status->value,
+                $item->location_label ?? '-',
                 $item->note ?? '-',
             ]);
 
@@ -33,7 +35,7 @@ class ExportController extends Controller
             "Rekap_Absensi_{$employee->username}.xlsx",
             'LAPORAN REKAP ABSENSI KARYAWAN',
             $employee,
-            ['No', 'Tanggal', 'Jam Masuk', 'Jam Keluar', 'Durasi', 'Kehadiran', 'Verifikasi', 'Keterangan'],
+            ['No', 'Tanggal', 'Mode', 'Jam Masuk', 'Jam Keluar', 'Durasi', 'Kehadiran', 'Verifikasi', 'Lokasi', 'Keterangan'],
             $rows
         );
     }

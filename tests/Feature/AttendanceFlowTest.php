@@ -7,6 +7,7 @@ use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Enums\PunctualityStatus;
 use App\Enums\UserRole;
+use App\Enums\WorkMode;
 use App\Models\Attendance;
 use App\Models\Division;
 use App\Models\Leave;
@@ -38,7 +39,10 @@ class AttendanceFlowTest extends TestCase
                 ->assertSee('Absen Masuk');
 
             $this->actingAs($user)
-                ->post(route('attendance.clock-in'))
+                ->post(route('attendance.clock-in'), [
+                    'work_mode' => 'WFH',
+                    'location_label' => 'Rumah Kerja',
+                ])
                 ->assertRedirect(route('attendance.index'));
 
             $this->actingAs($user)
@@ -52,6 +56,8 @@ class AttendanceFlowTest extends TestCase
             $attendance = Attendance::where('user_id', $user->id)->firstOrFail();
             $this->assertNotNull($attendance->clock_out);
             $this->assertSame(PunctualityStatus::OnTime, $attendance->punctuality_status);
+            $this->assertSame(WorkMode::Wfh, $attendance->work_mode);
+            $this->assertSame('Rumah Kerja', $attendance->location_label);
 
             $this->actingAs($user)
                 ->patch(route('attendance.update-note', $attendance), ['note' => 'Revisi catatan'])
@@ -143,12 +149,18 @@ class AttendanceFlowTest extends TestCase
         $this->actingAs($director)->post(route('attendance.clock-in'))->assertRedirect();
 
         // Manager IT receives Alpha notification for IT missing staff (alphaEmp, earlyEmp), NOT approved-leave or Accounting staff
-        $this->actingAs($pm)
+        $pmDashboard = $this->actingAs($pm)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Alpha Emp')
-            ->assertDontSee('OnLeave Emp')
+            ->assertSee('OnLeave Emp') // Appears in Who's Out Today widget
             ->assertDontSee('Acc Emp');
+
+        preg_match('/<div id="alpha-alerts">.*?<\/div>\s*(?=<div id="locked-staff">|<section [^>]*class="card")/s', $pmDashboard->getContent(), $alphaSection);
+        $alphaHtml = $alphaSection[0] ?? '';
+        $this->assertNotEmpty($alphaHtml);
+        $this->assertStringContainsString('Alpha Emp', $alphaHtml);
+        $this->assertStringNotContainsString('OnLeave Emp', $alphaHtml);
+        $this->assertStringNotContainsString('Acc Emp', $alphaHtml);
 
         // HRD sees cross-division Alpha alerts including Acc Emp
         $this->actingAs($hrd)
